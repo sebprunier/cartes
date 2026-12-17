@@ -9,6 +9,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 ### Sécurité
 
 - sharp passe de la 0.35.4 à la 0.35.6, qui corrige une faille de librsvg ([GHSA-wq5f-xc86-pv6w](https://github.com/advisories/GHSA-wq5f-xc86-pv6w)) : sous certaines conditions, un SVG malveillant pouvait exécuter du code sur un serveur Linux. L'application de bureau passe d'Electron 44.4.1 à 44.13.2, avec les correctifs publiés depuis.
+- Une tuile, une image ou une légende reçue en SVG n'est plus dessinée : seules le sont les images faites de pixels (PNG, JPEG, WebP, GIF, AVIF, TIFF). sharp reconnaît le format de lui-même, quoi qu'annonce le service : une couche ajoutée par son adresse, dans l'API notamment, pouvait donc lui faire interpréter un SVG.
 
 ## [1.0.1] – 2026-10-01
 

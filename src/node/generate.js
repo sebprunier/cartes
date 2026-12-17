@@ -234,7 +234,8 @@ export async function generateMap(
       // The service styles its own zoning: its legend is the only one that tells the truth about it. As for a
       // layer of tiles, it is shown only when the layer drew something on this map.
       const legendImage = drawn ? await fetchTile(wmsLegendUrl(layer)).catch(() => null) : null;
-      if (legendImage) legendExtra.push(await legendImageEntry(legendImage));
+      const entry = legendImage && (await legendImageEntry(legendImage));
+      if (entry) legendExtra.push(entry);
       continue;
     }
 

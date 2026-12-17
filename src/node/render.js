@@ -1,6 +1,6 @@
 // Rendering of the map with sharp: tile decoding, overlays and image file.
 
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import sharp from 'sharp';
@@ -29,6 +29,32 @@ const BLOCK_SIZE = 4096;
 // 256 or 512. A few kilobytes of PNG can claim 16,384 px a side, a gigabyte once decoded, where sharp would
 // otherwise accept up to 268 million pixels.
 const DOWNLOADED_IMAGE = { limitInputPixels: 4096 * 4096 };
+// How the images a map service may send begin: PNG, JPEG, WebP, GIF, AVIF and TIFF.
+const IMAGE_SIGNATURES = [
+  /^\x89PNG\r\n\x1a\n/,
+  /^\xff\xd8\xff/,
+  /^RIFF[^]{4}WEBP/,
+  /^GIF8[79]a/,
+  /^[^]{4}ftypavi[fs]/,
+  /^(?:II\*\0|MM\0\*)/,
+];
+
+/**
+ * Whether the bytes are those of an image made of pixels. sharp finds the format by itself, whatever the service
+ * says it sends, and would hand an SVG to librsvg: a whole language to interpret, from a stranger, where a map
+ * needs an image. Browsers refuse it as well for a tile.
+ */
+function isPixelImage(bytes) {
+  const start = Buffer.from(bytes.subarray(0, 12)).toString('latin1');
+  return IMAGE_SIGNATURES.some((signature) => signature.test(start));
+}
+
+/** A downloaded tile, from its path in the cache or its bytes, ready to be decoded by sharp. */
+async function downloadedTile(content) {
+  const bytes = typeof content === 'string' ? await readFile(content) : content;
+  if (!isPixelImage(bytes)) throw new Error('La tuile n’est pas une image faite de pixels.');
+  return sharp(bytes, DOWNLOADED_IMAGE);
+}
 
 /**
  * Stitches the cached tiles into a raw RGB pixel buffer with the exact dimensions of the extent.
@@ -37,13 +63,13 @@ const DOWNLOADED_IMAGE = { limitInputPixels: 4096 * 4096 };
 export function assembleTiles(extent, tiles, { grayscale = false } = {}) {
   return assemblePixels(extent, tiles, async (tile) => {
     try {
-      let decoding = sharp(tile.content, DOWNLOADED_IMAGE).flatten({ background: '#ffffff' }).toColourspace('srgb');
+      let decoding = (await downloadedTile(tile.content)).flatten({ background: '#ffffff' }).toColourspace('srgb');
       if (grayscale) decoding = decoding.recomb([LUMINANCE, LUMINANCE, LUMINANCE]);
       const { data, info } = await decoding.raw().toBuffer({ resolveWithObject: true });
       if (info.channels !== CHANNELS) throw new Error(`Tuile à ${info.channels} canaux, ${CHANNELS} attendus.`);
       return { data, width: info.width, height: info.height };
     } catch {
-      // Corrupted cache file: delete it so that it gets downloaded again.
+      // Corrupted cache file, or not an image: delete it so that it gets downloaded again.
       await removeTile(tile.content);
       return null;
     }
@@ -67,7 +93,7 @@ export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale =
       continue;
     }
     try {
-      let image = sharp(tile.content, DOWNLOADED_IMAGE).ensureAlpha();
+      let image = (await downloadedTile(tile.content)).ensureAlpha();
       // Enlarged pixel by pixel: smoothed, the edges took shades that a PNG compresses badly — 27 MB instead of
       // 22.6 MB for the land cover of Colombiers at zoom 17 — and looked no better.
       if (scale > 1) image = image.resize(TILE_SIZE * scale, TILE_SIZE * scale, { kernel: 'nearest' });
@@ -83,7 +109,7 @@ export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale =
         opacity,
       );
     } catch {
-      // Corrupted cache file: delete it so that it gets downloaded again.
+      // Corrupted cache file, or not an image: delete it so that it gets downloaded again.
       await removeTile(tile.content);
       missing++;
     }
@@ -97,8 +123,12 @@ export function hasVisiblePixel(data) {
   return false;
 }
 
-/** A legend published by a map service, as an entry the legend can draw: its bytes and its natural size. */
+/**
+ * A legend published by a map service, as an entry the legend can draw: its bytes and its natural size.
+ * Undefined when it is not an image made of pixels.
+ */
 export async function legendImageEntry(bytes) {
+  if (!isPixelImage(bytes)) return undefined;
   // A Buffer, and not any bytes: the image is written into the SVG as base64.
   const image = Buffer.from(bytes);
   const { width, height } = await sharp(image, DOWNLOADED_IMAGE).metadata();
@@ -115,7 +145,7 @@ export async function drawWmsLayer(pixels, extent, blocks, { opacity = 1 } = {})
   let missing = 0;
   let drawn = false;
   for (const block of blocks) {
-    if (!block.content) {
+    if (!block.content || !isPixelImage(block.content)) {
       missing++;
       continue;
     }

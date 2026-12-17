@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { gzipSync } from 'node:zlib';
 
 import sharp from 'sharp';
 
@@ -18,6 +19,7 @@ import {
   drawOverlays,
   drawWmsLayer,
   layerOverlays,
+  legendImageEntry,
   legendOverlay,
   saveImage,
 } from '../src/node/render.js';
@@ -365,6 +367,43 @@ describe('drawMapLayer', () => {
   });
 });
 
+describe('downloaded images', () => {
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256"/></svg>';
+  const extent = extentFromBbox([0.42, 46.77, 0.43, 46.78], 14, 0);
+  const [x, y] = [Math.floor(extent.xMin / 256), Math.floor(extent.yMin / 256)];
+  const white = () => new Uint8Array(extent.width * extent.height * 3).fill(255);
+
+  it('are never interpreted as SVG, whatever the service says it sends', async () => {
+    for (const [index, content] of [svg, `\n<!-- -->${svg}`, `\ufeff${svg}`, gzipSync(svg)].entries()) {
+      const bytes = Buffer.from(content);
+      const cached = path.join(tempDir, `svg-${index}.tile`);
+
+      await writeFile(cached, bytes);
+      const pixels = white();
+      assert.deepEqual(await drawMapLayer(pixels, extent, [{ x, y, content: cached }]), { missing: 1, drawn: false });
+      assert.ok(pixels.every((value) => value === 255));
+      await assert.rejects(access(cached), 'la tuile reste en cache');
+
+      await writeFile(cached, bytes);
+      assert.equal((await assembleTiles(extent, [{ x, y, content: cached }])).missing, 1);
+
+      const block = { x: 0, y: 0, width: 256, height: 256, pixelWidth: 256, pixelHeight: 256, content: bytes };
+      assert.deepEqual(await drawWmsLayer(white(), extent, [block]), { missing: 1, drawn: false });
+      assert.equal(await legendImageEntry(bytes), undefined);
+    }
+  });
+
+  it('are drawn in every format of image a service may send', async () => {
+    for (const format of ['png', 'jpeg', 'webp', 'gif', 'avif', 'tiff']) {
+      const content = path.join(tempDir, `tuile-${format}`);
+      const image = sharp({ create: { width: 256, height: 256, channels: 3, background: '#c81e5a' } });
+      const bytes = await image.toFormat(format).toBuffer();
+      await writeFile(content, bytes);
+      assert.deepEqual(await drawMapLayer(white(), extent, [{ x, y, content }]), { missing: 0, drawn: true }, format);
+      assert.equal((await legendImageEntry(bytes)).width, 256, format);
+    }
+  });
+});
 
 describe('drawWmsLayer', () => {
   it('tells whether the service drew anything, for its line in the legend', async () => {
