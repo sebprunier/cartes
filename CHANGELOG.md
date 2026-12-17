@@ -12,6 +12,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 - Une tuile, une image ou une légende reçue en SVG n'est plus dessinée : seules le sont les images faites de pixels (PNG, JPEG, WebP, GIF, AVIF, TIFF). sharp reconnaît le format de lui-même, quoi qu'annonce le service : une couche ajoutée par son adresse, dans l'API notamment, pouvait donc lui faire interpréter un SVG.
 - Les couleurs lues dans un fichier de données, ou dans les tuiles vectorielles d'une couche ajoutée par son adresse, sont vérifiées : une valeur qui n'en est pas une pouvait ajouter ses propres dessins à la carte, ou faire échouer sa génération. Elle est remplacée par une couleur de l'outil et, pour un fichier, un avertissement la cite : « rouge » ou « vert », qui donnaient des points noirs, se remarquent enfin. Les codes (`#b3261e`, `rgb()`, `hsl()`) et les noms de couleur en anglais restent acceptés (#48).
 
+### Corrigé
+
+- L'API répond 400, et non plus 500, à une adresse mal encodée (`/cartes/%E0`). Elle refuse comme inconnus un champ, une couche ou un format nommé `constructor` ou `toString`, qu'elle acceptait sans rien en dire (#49).
+
 ## [1.0.1] – 2026-10-01
 
 Version de sécurité, pour l'API : voir l'avis [GHSA-wwgq-4wf7-9558](https://github.com/sebprunier/cartes/security/advisories/GHSA-wwgq-4wf7-9558). Mettez à jour toute instance de `cartes serveur`, en lui ajoutant `CARTES_HOTE=0.0.0.0` si elle est hébergée. Les autres outils gagnent le correctif du cache des couches perso et les limites de taille des réponses et des images.

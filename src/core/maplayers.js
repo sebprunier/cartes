@@ -339,7 +339,7 @@ export function chooseMapLayers(selection = []) {
   const chosen = selection.map((entry) => (typeof entry === 'string' ? { id: entry } : entry));
   const [custom, fromCatalog] = partition(chosen, (entry) => Boolean(entry.url));
 
-  const unknown = fromCatalog.filter(({ id }) => !MAP_LAYERS[id]).map(({ id }) => id);
+  const unknown = fromCatalog.filter(({ id }) => !Object.hasOwn(MAP_LAYERS, id)).map(({ id }) => id);
   if (unknown.length > 0) {
     throw new MapLayerError(
       `Couche inconnue : ${unknown.join(', ')}. Couches disponibles : ${Object.keys(MAP_LAYERS).join(', ')}.`,

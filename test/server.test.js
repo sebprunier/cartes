@@ -236,6 +236,34 @@ describe('API', () => {
     }
   });
 
+  it('answers 400, and not 500, to an address it cannot decode', async (t) => {
+    const { call } = await startApi(t);
+    for (const address of ['/cartes/%E0', '/%', '/cartes/%zz/fichier']) {
+      const { response, body } = await call('GET', address);
+      assert.equal(response.status, 400, address);
+      assert.equal(body.erreur, `Adresse mal encodée : ${address}.`);
+    }
+    // A well encoded one is read as before.
+    assert.equal((await call('GET', '/cartes/%C3%A0')).response.status, 404);
+  });
+
+  it('does not take what every object inherits for a name it knows', async (t) => {
+    const { call } = await startApi(t);
+    assert.equal((await call('GET', '/constructor')).response.status, 404);
+    for (const [body, message] of [
+      ['{"commune":"86081","zoom":13,"constructor":"x"}', /^Champ inconnu dans la demande : constructor\./],
+      ['{"commune":"86081","zoom":13,"__proto__":{}}', /^Champ inconnu dans la demande : __proto__\./],
+      [{ commune: '86081', zoom: 13, couches: [{ id: 'cadastre', toString: 1 }] }, /^Champ inconnu dans une couche : toString\./],
+      [{ commune: '86081', zoom: 13, couches: ['constructor'] }, /^Couche inconnue : constructor\./],
+      [{ commune: '86081', zoom: 13, fond: 'constructor' }, /^Fond inconnu : constructor\./],
+      [{ commune: '86081', zoom: 13, format: 'constructor' }, /^Format inconnu : constructor\./],
+    ]) {
+      const { response, body: error } = await call('POST', '/estimations', body);
+      assert.equal(response.status, 400, JSON.stringify(body));
+      assert.match(error.erreur, message);
+    }
+  });
+
   it('refuses the layers added by their address when the instance asks for it', async (t) => {
     const { call } = await startApi(t, { customLayers: false });
     assert.equal((await call('GET', '/')).body.couchesPerso, false);

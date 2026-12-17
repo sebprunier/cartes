@@ -258,6 +258,7 @@ describe('chooseMapLayers, with a layer of its own', () => {
 
   it('does not take an address for an unknown identifier', () => {
     assert.throws(() => chooseMapLayers(['parcelles', CUSTOM]), /Couche inconnue : parcelles/);
+    assert.throws(() => chooseMapLayers(['constructor']), /Couche inconnue : constructor/);
   });
 });
 

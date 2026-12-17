@@ -119,7 +119,6 @@ export function createApiServer({
 }
 
 async function handle(request, response, context) {
-  const url = new URL(request.url, 'http://localhost');
   // Integrating the API into a web page is allowed from any site: the key, when there is one, is what
   // protects it, and it travels in a header that browsers never send on their own.
   response.setHeader('Access-Control-Allow-Origin', '*');
@@ -132,10 +131,7 @@ async function handle(request, response, context) {
     return response.end();
   }
 
-  const segments = url.pathname
-    .split('/')
-    .filter(Boolean)
-    .map((segment) => FRENCH_ROUTES[segment] ?? decodeURIComponent(segment));
+  const { url, segments } = readAddress(request.url);
   const route = `${request.method} /${segments.map((segment, index) => (index === 1 ? ':id' : segment)).join('/')}`;
 
   // The description of the API is public: it says how to get in, not what is inside.
@@ -163,6 +159,28 @@ async function handle(request, response, context) {
     default:
       throw new ApiError(404, `Aucun service à cette adresse : ${request.method} ${url.pathname}.`);
   }
+}
+
+/** The address of a request, and the segments of its path under their French name. */
+function readAddress(address) {
+  try {
+    const url = new URL(address, 'http://localhost');
+    const segments = url.pathname
+      .split('/')
+      .filter(Boolean)
+      .map((segment) => ownValue(FRENCH_ROUTES, segment) ?? decodeURIComponent(segment));
+    return { url, segments };
+  } catch {
+    throw new ApiError(400, `Adresse mal encodée : ${address}.`);
+  }
+}
+
+/**
+ * The value a table gives to a name sent by a client, or undefined when it does not hold it: `table[name]` would
+ * also find what every object inherits, such as `constructor`.
+ */
+function ownValue(table, name) {
+  return Object.hasOwn(table, name) ? table[name] : undefined;
 }
 
 /**
@@ -469,7 +487,7 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
     throw new ApiError(400, 'Le champ commune est obligatoire : un nom de commune ou un code INSEE.');
   }
   const basemapId = fields.basemap ?? 'plan-ign';
-  const basemap = BASEMAPS[basemapId];
+  const basemap = ownValue(BASEMAPS, basemapId);
   if (!basemap) {
     throw new ApiError(400, `Fond inconnu : ${basemapId}. Fonds disponibles : ${Object.keys(BASEMAPS).join(', ')}.`);
   }
@@ -479,7 +497,7 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
   const margin = fields.margin ?? 0.03;
   if (typeof margin !== 'number' || !(margin >= 0)) throw new ApiError(400, 'Le champ marge doit être un nombre positif.');
   const formatName = fields.format ?? basemap.outputFormat;
-  const format = typeof formatName === 'string' ? OUTPUT_FORMATS[formatName.toLowerCase()] : undefined;
+  const format = typeof formatName === 'string' ? ownValue(OUTPUT_FORMATS, formatName.toLowerCase()) : undefined;
   if (!format) throw new ApiError(400, `Format inconnu : ${formatName}. Formats disponibles : png, jpg, tif.`);
   const grayscale = booleanField(fields.grayscale, 'gris', false);
   const outline = booleanField(fields.outline, 'contour', true);
@@ -547,7 +565,7 @@ function normalizeFields(value, names, what) {
   const english = new Set(Object.values(names));
   const fields = {};
   for (const [name, fieldValue] of Object.entries(value)) {
-    const key = names[name] ?? (english.has(name) ? name : undefined);
+    const key = ownValue(names, name) ?? (english.has(name) ? name : undefined);
     if (!key) {
       throw new ApiError(400, `Champ inconnu dans ${what} : ${name}. Champs possibles : ${Object.keys(names).join(', ')}.`);
     }
