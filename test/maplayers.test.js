@@ -235,6 +235,8 @@ describe('customMapLayer', () => {
     const style = vectorStyleOf(customMapLayer(CUSTOM));
     assert.deepEqual(style({ label: 'Fort', color: '#e9352e' }), { fill: '#e9352e', fillOpacity: 0.6 });
     assert.equal(style({ label: 'Fort' }).fill, customMapLayer(CUSTOM).color);
+    // What a tile calls a color is written into the drawing of the map: anything else could add to it.
+    assert.equal(style({ color: 'red"/><rect width="9999" height="9999' }).fill, customMapLayer(CUSTOM).color);
   });
 
   it('names its legend after what its tiles hold, and after the layer when they name nothing', () => {

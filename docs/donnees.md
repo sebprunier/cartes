@@ -120,7 +120,7 @@ Une carte qui dessine des adresses géocodées cite la Base Adresse Nationale, e
 
 - **L'étiquette** d'un objet vient d'une colonne ou d'une propriété `nom`, `name`, `libelle` ou `title`. Elle est écrite à côté du point, avec un contour blanc pour rester lisible sur un fond chargé.
 - **Les catégories** viennent d'une propriété `categorie`, `category`, `type` ou `groupe`. Chaque catégorie reçoit sa couleur et sa ligne dans la légende, ce qui permet de tout garder dans un seul fichier — les points d'apport volontaire par type de déchet, par exemple.
-- **Les couleurs** du fichier sont respectées quand il en porte (`marker-color`, `fill`… comme dans uMap), sinon une couleur est attribuée par catégorie.
+- **Les couleurs** du fichier sont respectées quand il en porte (`marker-color`, `fill`… comme dans uMap), sinon une couleur est attribuée par catégorie. Une couleur s'écrit par son code (`#b3261e`, `rgb(179, 38, 30)`) ou par son nom en anglais (`red`, `darkblue`) ; une autre valeur est remplacée par une couleur de l'outil, qui le signale.
 - **Le nom du jeu de données** titre la légende et apparaît dans la mention des sources. Il vient du nom du fichier, et se modifie dans l'interface ou avec `--donnees-titre`.
 
 ### Ce qu'il faut savoir

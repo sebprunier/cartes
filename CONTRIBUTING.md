@@ -41,6 +41,7 @@ node src/node/cli.js --aide
 | `src/core/tiles.js` | calcul des tuiles, échantillonnage et téléchargement |
 | `src/core/image.js` | assemblage des tuiles décodées en pixels |
 | `src/core/overlays.js` | géométrie, texte et styles du contour et de la mention des sources |
+| `src/core/colors.js` | contrôle des couleurs lues dans un fichier ou une tuile, avant qu'elles n'entrent dans le dessin |
 | `src/core/layers.js` | lecture des données ajoutées (GeoJSON, CSV) et conversion en formes |
 | `src/core/geocoding.js` | géocodage des adresses d'un CSV par la Géoplateforme, et classement de chaque réponse |
 | `src/core/print.js` | tailles d'impression et formats de papier |

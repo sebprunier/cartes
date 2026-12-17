@@ -1,6 +1,7 @@
 // Data layers added to a map: reading the files provided by the municipality (GeoJSON, CSV), and conversion
 // of their features into shapes in image pixels, ready to be drawn by the platform.
 
+import { cssColor } from './colors.js';
 import { box, boxesOverlap, expandBox, mergeBoxes, pathData } from './overlays.js';
 import { lonLatToPixel } from './tiles.js';
 
@@ -92,6 +93,8 @@ export function applyProperties(layer, index = 0) {
     if (category && !categories.includes(category)) categories.push(category);
   }
 
+  // What the file gives for a color and is not one: the palette takes its place, and `layerWarning` says so.
+  const refusedColors = new Set(layer.features.flatMap((feature) => feature.style.refusedColors));
   const offset = index % PALETTE.length;
   const colors = new Map(
     categories.map((category, position) => [category, PALETTE[(offset + position) % PALETTE.length]]),
@@ -99,11 +102,14 @@ export function applyProperties(layer, index = 0) {
   for (const feature of layer.features) {
     // A color written in the file, whatever the convention, is kept: the palette only fills the gaps.
     const written = layer.colorProperty ? text(feature.properties[layer.colorProperty]) : undefined;
-    feature.color = written ?? feature.style.color ?? feature.style.fill ?? colors.get(feature.category) ?? layer.color;
+    const color = cssColor(written);
+    if (written && !color) refusedColors.add(written);
+    feature.color = color ?? feature.style.color ?? feature.style.fill ?? colors.get(feature.category) ?? layer.color;
   }
   // The legend shows, for each category, the color of its features, whether it is written or taken from the palette.
   return {
     ...layer,
+    refusedColors: [...refusedColors],
     categories: categories.map((category) => ({
       name: category,
       color: layer.features.find((feature) => feature.category === category).color,
@@ -314,9 +320,12 @@ function label(properties) {
 
 /** Style of a feature, following the convention used by uMap and geojson.io. */
 function style(properties) {
+  const color = text(properties['marker-color']) ?? text(properties.stroke);
+  const fill = text(properties.fill);
   return {
-    color: properties['marker-color'] ?? properties.stroke ?? undefined,
-    fill: properties.fill ?? undefined,
+    color: cssColor(color),
+    fill: cssColor(fill),
+    refusedColors: [color, fill].filter((written) => written && !cssColor(written)),
     fillOpacity: Number.isFinite(Number(properties['fill-opacity'])) ? Number(properties['fill-opacity']) : undefined,
     strokeWidth: Number.isFinite(Number(properties['stroke-width'])) ? Number(properties['stroke-width']) : undefined,
     size: properties['marker-size'] ?? undefined,
@@ -328,8 +337,30 @@ function style(properties) {
 // the image where it falls, but the labels are another matter — of 10 000 points, barely fifty keep theirs.
 export const LARGE_LAYER_FEATURES = 5000;
 
-/** Warning about a layer heavy enough to be worth a word, or undefined when it is small enough. */
+/** What is worth a word about a layer — colors that are not, a file heavy to draw —, or undefined. */
 export function layerWarning(layer) {
+  return [colorsWarning(layer), sizeWarning(layer)].filter(Boolean).join(' ') || undefined;
+}
+
+// Colors quoted in the warning, and how much of each: a property that holds no color at all, chosen by mistake,
+// has as many values as the layer has features.
+const QUOTED_COLORS = 3;
+const QUOTED_LENGTH = 30;
+
+function colorsWarning({ refusedColors = [] }) {
+  if (refusedColors.length === 0) return undefined;
+  const quoted = refusedColors
+    .slice(0, QUOTED_COLORS)
+    .map((color) => `« ${color.length > QUOTED_LENGTH ? `${color.slice(0, QUOTED_LENGTH)}…` : color} »`);
+  const others = refusedColors.length - quoted.length;
+  return (
+    `Couleurs non reconnues, remplacées par celles de l’outil : ${quoted.join(', ')}` +
+    `${others > 0 ? ` et ${others} autre${others > 1 ? 's' : ''}` : ''}. Attendu un code, comme #b3261e, ou un nom ` +
+    'de couleur en anglais, comme red.'
+  );
+}
+
+function sizeWarning(layer) {
   const count = layer.features.length;
   if (count < LARGE_LAYER_FEATURES) return undefined;
   return (

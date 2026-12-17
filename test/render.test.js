@@ -18,10 +18,12 @@ import {
   drawMapLayer,
   drawOverlays,
   drawWmsLayer,
+  labelOverlays,
   layerOverlays,
   legendImageEntry,
   legendOverlay,
   saveImage,
+  vectorOverlays,
 } from '../src/node/render.js';
 
 let tempDir;
@@ -210,6 +212,30 @@ describe('layerOverlays', () => {
       if (pixels[index] > 100 && pixels[index + 1] < 100 && pixels[index + 2] < 100) colored++;
     }
     assert.ok(colored > 50, `pixels de la couche : ${colored}`);
+  });
+});
+
+describe('colors in the overlays', () => {
+  const extent = extentFromBbox([0.42, 46.77, 0.445, 46.79], 16, 0);
+  // The colors are checked when they are read: this is for one that would come another way.
+  const color = 'red"/><rect width="9999" height="9999" fill="#00c800';
+  const area = { x: 0, y: 0, width: 10, height: 10 };
+
+  it('never close the attribute they are written in', async () => {
+    const shape = { path: 'M0,0L9,9Z', box: area, color, strokeWidth: 2, fill: color, fillOpacity: 1 };
+    const layer = {
+      name: 'Points',
+      color,
+      features: [{ shape: 'point', position: [0.43, 46.78], label: 'Mairie', style: {} }],
+    };
+    const overlays = [
+      ...vectorOverlays([shape]),
+      ...labelOverlays([{ text: 'Ub', x: 5, y: 5, fontSize: 12, color, box: area }]),
+      ...layerOverlays([layer], extent),
+    ];
+    for (const { svg } of overlays) assert.ok(!svg.includes('<rect'), svg);
+    const { svg } = await legendOverlay([layer], extent);
+    assert.equal(svg.match(/<rect/g).length, 1); // Its own box.
   });
 });
 

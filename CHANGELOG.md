@@ -10,6 +10,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 - sharp passe de la 0.35.4 à la 0.35.6, qui corrige une faille de librsvg ([GHSA-wq5f-xc86-pv6w](https://github.com/advisories/GHSA-wq5f-xc86-pv6w)) : sous certaines conditions, un SVG malveillant pouvait exécuter du code sur un serveur Linux. L'application de bureau passe d'Electron 44.4.1 à 44.13.2, avec les correctifs publiés depuis.
 - Une tuile, une image ou une légende reçue en SVG n'est plus dessinée : seules le sont les images faites de pixels (PNG, JPEG, WebP, GIF, AVIF, TIFF). sharp reconnaît le format de lui-même, quoi qu'annonce le service : une couche ajoutée par son adresse, dans l'API notamment, pouvait donc lui faire interpréter un SVG.
+- Les couleurs lues dans un fichier de données, ou dans les tuiles vectorielles d'une couche ajoutée par son adresse, sont vérifiées : une valeur qui n'en est pas une pouvait ajouter ses propres dessins à la carte, ou faire échouer sa génération. Elle est remplacée par une couleur de l'outil et, pour un fichier, un avertissement la cite : « rouge » ou « vert », qui donnaient des points noirs, se remarquent enfin. Les codes (`#b3261e`, `rgb()`, `hsl()`) et les noms de couleur en anglais restent acceptés (#48).
 
 ## [1.0.1] – 2026-10-01
 

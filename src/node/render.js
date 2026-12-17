@@ -192,10 +192,10 @@ export function vectorOverlays(shapes) {
 function pathOverlay({ path, box: area, color, strokeWidth, fill, fillOpacity, fillRule = 'nonzero', dash }) {
   const dashes = dash ? ` stroke-dasharray="${dash.join(' ')}"` : '';
   const stroke =
-    color && strokeWidth > 0 ? `stroke="${color}" stroke-width="${strokeWidth}"${dashes}` : 'stroke="none"';
+    color && strokeWidth > 0 ? `stroke="${escapeXml(color)}" stroke-width="${strokeWidth}"${dashes}` : 'stroke="none"';
   return {
     svg:
-      `<path d="${path}" fill="${fill ?? 'none'}" fill-opacity="${fill ? fillOpacity : 0}" fill-rule="${fillRule}" ` +
+      `<path d="${path}" fill="${escapeXml(fill ?? 'none')}" fill-opacity="${fill ? fillOpacity : 0}" fill-rule="${fillRule}" ` +
       `${stroke} stroke-linejoin="round" stroke-linecap="round"/>`,
     box: area,
   };
@@ -210,7 +210,7 @@ export function labelOverlays(labels) {
       svg:
         `<text ${position} ${font} stroke="#ffffff" stroke-width="${Math.max(2, Math.round(fontSize / 4))}" ` +
         `stroke-linejoin="round" fill="none">${escapeXml(text)}</text>` +
-        `<text ${position} ${font} fill="${color}">${escapeXml(text)}</text>`,
+        `<text ${position} ${font} fill="${escapeXml(color)}">${escapeXml(text)}</text>`,
       box: area,
     };
   });
@@ -221,7 +221,7 @@ function layerElements({ points, paths, fontSize }) {
 
   for (const { x, y, radius: pointRadius, color, label, labelX, labelY, labelAlign, box: area, labelBox } of points) {
     const elements = [
-      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${pointRadius}" fill="${color}" ` +
+      `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${pointRadius}" fill="${escapeXml(color)}" ` +
         `stroke="#ffffff" stroke-width="${Math.max(1, Math.round(pointRadius / 3))}"/>`,
     ];
     if (label) {
@@ -231,7 +231,7 @@ function layerElements({ points, paths, fontSize }) {
       elements.push(
         `<text ${position} ${font} stroke="#ffffff" stroke-width="${Math.max(2, Math.round(fontSize / 4))}" ` +
           `stroke-linejoin="round" fill="none">${escapeXml(label)}</text>`,
-        `<text ${position} ${font} fill="${color}">${escapeXml(label)}</text>`,
+        `<text ${position} ${font} fill="${escapeXml(color)}">${escapeXml(label)}</text>`,
       );
     }
     overlays.push({ svg: elements.join(''), box: label ? mergeBoxes(area, labelBox) : area });
@@ -330,7 +330,8 @@ function image({ data, info }, x, middle) {
   );
 }
 
-function legendSymbol({ shape, color }, x, middle, size) {
+function legendSymbol({ shape, color: written }, x, middle, size) {
+  const color = escapeXml(written);
   const stroke = Math.max(2, Math.round(size / 5));
   if (shape === 'point') {
     return `<circle cx="${x + size / 2}" cy="${middle}" r="${size / 2.4}" fill="${color}" stroke="#ffffff" stroke-width="${Math.max(1, Math.round(size / 8))}"/>`;

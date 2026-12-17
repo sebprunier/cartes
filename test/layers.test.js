@@ -231,6 +231,29 @@ describe('categories and colors', () => {
     );
   });
 
+  it('gives a color of the palette in place of what is not one, and keeps what was refused', () => {
+    const injected = 'red"/><rect width="10000" height="10000" fill="#00c800';
+    const layer = readLayer(
+      geoJson([
+        feature({ type: 'Point', coordinates: [0.43, 46.78] }, { 'marker-color': injected }),
+        feature({ type: 'Point', coordinates: [0.44, 46.78] }, { couleur: 'rouge', 'marker-color': '#abcdef' }),
+        feature(
+          { type: 'Polygon', coordinates: [[[0.4, 46.76], [0.45, 46.76], [0.45, 46.79], [0.4, 46.76]]] },
+          { fill: injected, stroke: 'DarkBlue' },
+        ),
+      ]),
+      { fileName: 'points.geojson' },
+    );
+    assert.deepEqual(
+      layer.features.map((f) => f.color),
+      [layer.color, '#abcdef', 'DarkBlue'],
+    );
+    assert.equal(layer.features[2].style.fill, undefined);
+    assert.deepEqual(layer.refusedColors, [injected, 'rouge']);
+    // Read again with other properties, the layer forgets what it refused of the former ones, not of its styles.
+    assert.deepEqual(applyProperties({ ...layer, colorProperty: undefined }).refusedColors, [injected]);
+  });
+
   it('applies another choice of properties to an already read layer', () => {
     const layer = read(points(['Verre', 'Textile']));
     const without = applyProperties({ ...layer, categoryProperty: undefined });
@@ -292,6 +315,16 @@ describe('layerWarning', () => {
 
   it('stays quiet for a file of ordinary size', () => {
     assert.equal(layerWarning(layerOf(LARGE_LAYER_FEATURES - 1)), undefined);
+  });
+
+  it('quotes the colors it could not read, without writing all of them', () => {
+    const colored = (...colors) =>
+      read(geoJson(colors.map((couleur) => feature({ type: 'Point', coordinates: [0.43, 46.78] }, { couleur }))));
+    assert.equal(layerWarning(colored('#b3261e', 'red')), undefined);
+    assert.match(layerWarning(colored('rouge', 'rouge')), /^Couleurs non reconnues, .* : « rouge »\. Attendu un code/);
+    assert.match(layerWarning(colored('a1', 'a2', 'a3', 'a4')), /« a1 », « a2 », « a3 » et 1 autre\./);
+    assert.match(layerWarning(colored('a1', 'a2', 'a3', 'a4', 'a5')), /« a3 » et 2 autres\./);
+    assert.ok(layerWarning(colored('x'.repeat(5000))).length < 250);
   });
 
   it('warns about a heavy file, with its number of features', () => {

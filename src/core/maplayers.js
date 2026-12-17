@@ -2,6 +2,7 @@
 // image of a tile, so that the download, the cache and the retries written for the basemaps serve it too.
 
 import { geoplateformeWmts, tileUrl } from './basemaps.js';
+import { cssColor } from './colors.js';
 import { request, requestBytes } from './http.js';
 import { TILE_SIZE, lonLatToPixel } from './tiles.js';
 import { wmsRequests } from './wms.js';
@@ -399,7 +400,7 @@ export function customMapLayer(definition = {}) {
     custom: true,
     opacity: checkOpacity(definition.opacity ?? 0.6, { id: definition.id || name }),
     attribution,
-    color: definition.color || DEFAULT_CUSTOM_COLOR,
+    color: cssColor(definition.color) ?? DEFAULT_CUSTOM_COLOR,
     categoryProperty: definition.categoryProperty,
     colorProperty: definition.colorProperty,
     // Nothing tells where the data of a template stops: a service answers an empty tile past its own detail.
@@ -607,7 +608,7 @@ export function vectorStyleOf(layer) {
   // A layer added by the user comes with no style table: its tiles say, feature by feature, what to draw. A
   // service that publishes its own colors has already made them readable together, which we cannot guess.
   return (properties) => ({
-    fill: text(propertyOf(properties, layer.colorProperty, CUSTOM_COLOR_KEYS)) ?? layer.color,
+    fill: cssColor(propertyOf(properties, layer.colorProperty, CUSTOM_COLOR_KEYS)) ?? layer.color,
     fillOpacity: layer.opacity,
   });
 }
