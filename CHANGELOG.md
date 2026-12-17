@@ -6,6 +6,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ## [Non publié]
 
+## [1.0.2] – 2026-12-17
+
+Version de sécurité, pour l'API surtout : mettez à jour toute instance de `cartes serveur`, en réinstallant ses dépendances (`npm ci`). Une instance de la 1.0.1 n'a rien à changer dans ses variables. L'application de bureau et la ligne de commande reçoivent les mêmes correctifs.
+
 ### Sécurité
 
 - sharp passe de la 0.35.4 à la 0.35.6, qui corrige une faille de librsvg ([GHSA-wq5f-xc86-pv6w](https://github.com/advisories/GHSA-wq5f-xc86-pv6w)) : sous certaines conditions, un SVG malveillant pouvait exécuter du code sur un serveur Linux. L'application de bureau passe d'Electron 44.4.1 à 44.13.2, avec les correctifs publiés depuis.
@@ -194,7 +198,8 @@ Première version : un outil en ligne de commande qui génère la carte détaill
 - Option `--version`.
 - Documentation des données utilisées et de leurs licences.
 
-[Non publié]: https://github.com/sebprunier/cartes/compare/v1.0.1...HEAD
+[Non publié]: https://github.com/sebprunier/cartes/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/sebprunier/cartes/releases/tag/v1.0.2
 [1.0.1]: https://github.com/sebprunier/cartes/releases/tag/v1.0.1
 [1.0.0]: https://github.com/sebprunier/cartes/releases/tag/v1.0.0
 [0.6.0]: https://github.com/sebprunier/cartes/releases/tag/v0.6.0
