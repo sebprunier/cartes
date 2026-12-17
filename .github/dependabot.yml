@@ -1,0 +1,19 @@
+# Mises à jour proposées chaque mois, en une seule pull request par écosystème. Les failles connues, elles, sont
+# signalées et corrigées dès leur publication : cela se règle dans les paramètres du dépôt, et non ici.
+# La vidéo de présentation (scripts/video) n'y est pas : ses versions sont figées, et rien n'en est publié.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
