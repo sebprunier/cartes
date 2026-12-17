@@ -17,7 +17,7 @@ import {
   vectorStyleOf,
 } from './core/maplayers.js';
 import { extentBbox, readUrbanPlan, urbanPlanDrawing } from './core/urbanism.js';
-import { fetchWmsImages, wmsLegendUrl, wmsRequests } from './core/wms.js';
+import { fetchWmsImages, wmsLegendEntries, wmsRequests } from './core/wms.js';
 import { readCapabilities } from './core/capabilities.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from './core/vectortiles.js';
 import { BOUNDARY_SOURCE } from './core/municipalities.js';
@@ -213,8 +213,7 @@ async function generate({
       }
       // The service styles its own zoning: its legend is the only one that tells the truth about it. As for a
       // layer of tiles, it is shown only when the layer drew something on this map.
-      const legend = drawn ? await fetchTile(wmsLegendUrl(layer)).catch(() => null) : null;
-      if (legend) legendExtra.push(await legendImageEntry(legend));
+      if (drawn) legendExtra.push(...(await wmsLegendEntries(layer, legendImageEntry)));
       continue;
     }
 

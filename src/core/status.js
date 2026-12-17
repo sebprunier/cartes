@@ -160,6 +160,16 @@ export const SERVICES = [
     url: wfsOf('wfs_du:doc_urba_com', `insee='${PLACE.inseeCode}'`, 'partition'),
     expect: 'json',
   },
+  {
+    id: 'debroussaillement',
+    group: 'Couches',
+    name: 'Obligations légales de débroussaillement',
+    provider: 'Géoplateforme (IGN)',
+    use: 'la couche du débroussaillement',
+    layers: ['debroussaillement'],
+    url: wmsImageOf(MAP_LAYERS.debroussaillement),
+    expect: 'image',
+  },
   ...['ppr-inondation', 'ppr-mouvements', 'cavites', 'canalisations', 'sols-pollues'].map((id) => ({
     id,
     group: 'Couches',

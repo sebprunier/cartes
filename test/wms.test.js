@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { HttpError } from '../src/core/http.js';
 import { MAP_LAYERS } from '../src/core/maplayers.js';
 import { extentFromBbox } from '../src/core/tiles.js';
-import { fetchWmsImages, wmsRequests } from '../src/core/wms.js';
+import { fetchWmsImages, wmsLegendEntries, wmsRequests } from '../src/core/wms.js';
 
 const CHATELLERAULT_BBOX = [0.5, 46.78, 0.59, 46.85];
 const layer = { url: 'https://example.org/wxs', wmsLayers: 'PPRN_ZONE_INOND', dataMaxZoom: 16 };
@@ -26,6 +26,13 @@ describe('wmsRequests', () => {
     for (const request of requests) assert.ok(request.pixelWidth <= 1024 && request.pixelHeight <= 1024);
     const covered = requests.reduce((total, { width, height }) => total + width * height, 0);
     assert.equal(covered, extent.width * extent.height);
+  });
+
+  it('asks for smaller blocks of a layer whose service is slow to draw them', () => {
+    const extent = extentFromBbox(CHATELLERAULT_BBOX, 16, 0.03);
+    const requests = wmsRequests({ ...layer, maxSide: 1024 }, extent);
+    assert.ok(requests.length > wmsRequests(layer, extent).length);
+    for (const request of requests) assert.ok(request.pixelWidth <= 1024 && request.pixelHeight <= 1024);
   });
 
   it('stops asking for more pixels than the data holds, and draws them larger', () => {
@@ -96,6 +103,35 @@ describe('fetchWmsImages', () => {
   });
 });
 
+describe('wmsLegendEntries', () => {
+  const toEntry = async (image) => ({ image, width: 10, height: 10 });
+
+  it('takes the legend the catalog declares, without asking the service for one', async (t) => {
+    const fetched = t.mock.method(globalThis, 'fetch', async () => assert.fail('le service ne doit pas être appelé'));
+    const { legend } = MAP_LAYERS.debroussaillement;
+    assert.deepEqual(await wmsLegendEntries(MAP_LAYERS.debroussaillement, toEntry), legend);
+    assert.equal(fetched.mock.callCount(), 0);
+  });
+
+  it('takes the image of the service otherwise, and nothing when it cannot be read', async (t) => {
+    const bytes = new Uint8Array([1, 2, 3]);
+    t.mock.method(globalThis, 'fetch', async () => new Response(bytes, { headers: { 'content-type': 'image/png' } }));
+    const [entry] = await wmsLegendEntries(layer, toEntry);
+    assert.deepEqual(entry.image, bytes);
+    assert.deepEqual(await wmsLegendEntries(layer, async () => undefined), []);
+  });
+});
+
+// Measured on 17 December 2026: the images of the service take seconds each, and its tiles answer 404 where they
+// have nothing to draw.
+describe('obligations légales de débroussaillement', () => {
+  it('are asked for in a few small images, whatever the zoom of the map', () => {
+    const layer = MAP_LAYERS.debroussaillement;
+    const colombiers = [0.38344088, 46.75332418, 0.48673916, 46.80743244];
+    const counts = [13, 15, 17, 19].map((zoom) => wmsRequests(layer, extentFromBbox(colombiers, zoom, 0.03)).length);
+    assert.deepEqual(counts, [1, 2, 2, 2]);
+  });
+});
 
 // Measured on Châtellerault on 26 September 2026: the service draws the sectors at every scale, their labels at a
 // fixed size in pixels, as the basemap does its own. Asked for at a lower zoom and enlarged, they would outgrow it.

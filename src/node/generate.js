@@ -27,10 +27,10 @@ import {
   resolveMunicipality,
 } from '../core/municipalities.js';
 import { attributionText } from '../core/overlays.js';
-import { downloadTiles, extentFromBbox, fetchTile, layerTiles, sampleTiles, tilesInExtent } from '../core/tiles.js';
+import { downloadTiles, extentFromBbox, layerTiles, sampleTiles, tilesInExtent } from '../core/tiles.js';
 import { extentBbox, readUrbanPlan, urbanPlanDrawing } from '../core/urbanism.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from '../core/vectortiles.js';
-import { fetchWmsImages, wmsLegendUrl, wmsRequests } from '../core/wms.js';
+import { fetchWmsImages, wmsLegendEntries, wmsRequests } from '../core/wms.js';
 import { cacheFolder, cachedTileLoader, tileSizes } from './cache.js';
 import {
   assembleTiles,
@@ -233,9 +233,7 @@ export async function generateMap(
       if (missingBlocks > 0) onStep(`  ${missingBlocks} image(s) indisponible(s) : le fond reste visible.`);
       // The service styles its own zoning: its legend is the only one that tells the truth about it. As for a
       // layer of tiles, it is shown only when the layer drew something on this map.
-      const legendImage = drawn ? await fetchTile(wmsLegendUrl(layer)).catch(() => null) : null;
-      const entry = legendImage && (await legendImageEntry(legendImage));
-      if (entry) legendExtra.push(entry);
+      if (drawn) legendExtra.push(...(await wmsLegendEntries(layer, legendImageEntry)));
       continue;
     }
 

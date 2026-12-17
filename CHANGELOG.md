@@ -6,6 +6,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ## [Non publié]
 
+### Ajouté
+
+- Une couche « Obligations légales de débroussaillement » (OLD), de l'IGN : les massifs exposés au feu et la bande de 200 m qui les entoure, où chaque propriétaire doit débroussailler autour de ses constructions, dans les 52 départements concernés. Le zonage est informatif, et la légende de la carte le rappelle : les règles viennent de l'arrêté de la préfecture. En ligne de commande : `--couches debroussaillement` (#41).
+
 ## [1.0.2] – 2026-12-17
 
 Version de sécurité, pour l'API surtout : mettez à jour toute instance de `cartes serveur`, en réinstallant ses dépendances (`npm ci`). Une instance de la 1.0.1 n'a rien à changer dans ses variables. L'application de bureau et la ligne de commande reçoivent les mêmes correctifs.

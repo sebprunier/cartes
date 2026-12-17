@@ -25,7 +25,9 @@ export const MAP_LAYER_THEMES = [
 // what it promises, and `zoomNote` says what is missing below it. `maxZoom` is the last level the service
 // publishes: above it the layer is left out, and `maxZoomNote` says so.
 // `dataMaxZoom` caps the resolution asked for: above it the drawing is stretched, which spares a service and
-// suits data that has no more detail to give — and, for some services, keeps them drawing at all.
+// suits data that has no more detail to give — and, for some services, keeps them drawing at all. `maxSide` lowers
+// the size of the images asked of a WMS, for one slow to draw them. `legend` gives the lines of the legend of a
+// layer whose service publishes none.
 
 // Géorisques publishes its layers on two WMS. The official address of its flows serves most of them, the
 // cavities, the pipelines and the polluted soils included. The zoning of the PPR is served by the older « risques » service only,
@@ -192,6 +194,35 @@ const MAP_LAYER_LIST = [
       color: { png: 0.4, pngPalette: 0.16, jpg: 0.12, tif: 0.56 },
       grayscale: { png: 0.44, pngPalette: 0.18, jpg: 0.16, tif: 0.83 },
     },
+  },
+  {
+    id: 'debroussaillement',
+    name: 'Obligations légales de débroussaillement',
+    description:
+      'Massifs exposés au feu et bande de 200 m autour, où un propriétaire doit débroussailler (OLD). Zonage ' +
+      'informatif : l’arrêté de la préfecture fixe les règles.',
+    theme: 'risques',
+    provider: 'IGN',
+    // The same zoning is published as tiles, which answer 404 wherever they have nothing to draw — 54 tiles of the
+    // 144 of Orléans at zoom 15 —: each would be asked for twice, then counted as missing. It is published as data
+    // too, but by department: 23 MB for Biscarrosse. The three draw the same surfaces, within 0.4 % of the map, on
+    // the nine municipalities compared on 17 December 2026.
+    kind: 'wms',
+    url: 'https://data.geopf.fr/wms-r/wms',
+    wmsLayers: 'DEBROUSSAILLEMENT',
+    // Colombiers at zoom 17: 55 s at the resolution of the map, 2 s at that of zoom 15, for 0.15 % of the pixels
+    // drawn otherwise. From zoom 14, the edge of the zoning is visibly blurred.
+    dataMaxZoom: 15,
+    // An image of 4,096 px a side took up to 31 s in Paris and 59 s in Marseille, past the 30 s a request is given.
+    // Of 2,048 px, 17 s at most, and about as long for the whole map.
+    maxSide: 2048,
+    maxZoom: 19,
+    // A bright magenta, three quarters opaque already: any more, and the names under it fade.
+    opacity: 0.4,
+    attribution: '© IGN – Débroussaillement',
+    metadataId: 'IGNF_DEBROUSSAILLEMENT',
+    // The service publishes no legend. Its color, read in the images.
+    legend: [{ label: 'Obligations de débroussaillement (zonage informatif)', color: '#f603da', shape: 'polygon' }],
   },
   {
     id: 'ppr-inondation',

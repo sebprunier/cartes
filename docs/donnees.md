@@ -15,6 +15,7 @@ Elles ne demandent aucun fichier : elles sont téléchargées au moment de la g�
 | Foncier et urbanisme | Zonage du PLU | zones urbaines, à urbaniser, agricoles et naturelles, avec le code de chaque zone |
 | Foncier et urbanisme | Prescriptions du PLU | emplacements réservés et leur numéro, espaces boisés classés, patrimoine et paysage protégés, bâtiments pouvant changer de destination, reculs imposés |
 | Foncier et urbanisme | Parcelles cadastrales | limites et numéros des parcelles, à partir du zoom 16 |
+| Risques | Obligations légales de débroussaillement | massifs exposés au feu et bande de 200 m autour, où un propriétaire doit débroussailler : zonage informatif |
 | Risques | PPR inondation | zonage réglementaire des plans de prévention du risque inondation |
 | Risques | PPR mouvements de terrain | zonage réglementaire, pour les glissements et effondrements |
 | Risques | Cavités souterraines | carrières, caves et ouvrages souterrains abandonnés |
@@ -33,7 +34,9 @@ Les prescriptions du même document se superposent au zonage : chaque emplacemen
 
 Certains services s'arrêtent avant les derniers niveaux de zoom : l'OCS GE au zoom 16, les bandes tampons au zoom 17, les courbes de niveau au zoom 18. Au-delà, l'outil agrandit leurs tuiles : les formes restent à leur place, sans plus de précision. L'OCS GE est publiée par millésime, département par département : l'outil prend le plus récent dont dispose la commune, et le nomme dans la mention des sources.
 
-Une couche vide n'est pas une panne : beaucoup de communes ne sont traversées par aucune canalisation, et n'ont ni cavité recensée ni plan de prévention.
+Les obligations légales de débroussaillement (OLD) s'appliquent dans 52 départements, dont ceux du pourtour méditerranéen, du Sud-Ouest et du Centre-Ouest. Le zonage est celui de la préfecture là où elle en a produit un, celui de l'IGN ailleurs. Il dit où elles s'appliquent, pas ce qu'il faut faire : la profondeur à débroussailler et les règles viennent de l'arrêté préfectoral, et varient d'un département à l'autre. La légende de la carte rappelle que ce zonage est informatif. L'IGN le prévoit pour un affichage du 1 : 5 000 au 1 : 50 000 : pour un terrain en bordure de zone, voyez l'arrêté ou la préfecture.
+
+Une couche vide n'est pas une panne : beaucoup de communes ne sont traversées par aucune canalisation, et n'ont ni cavité recensée, ni plan de prévention, ni terrain à débroussailler.
 
 ### Ajouter sa propre couche
 

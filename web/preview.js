@@ -16,7 +16,7 @@ import {
   vectorStyleOf,
 } from './core/maplayers.js';
 import { extentBbox, readUrbanPlan, urbanPlanDrawing } from './core/urbanism.js';
-import { fetchWmsImages, wmsLegendUrl, wmsRequests } from './core/wms.js';
+import { fetchWmsImages, wmsLegendEntries, wmsRequests } from './core/wms.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from './core/vectortiles.js';
 import { withUpdateDates } from './core/metadata.js';
 import { BOUNDARY_SOURCE } from './core/municipalities.js';
@@ -221,8 +221,7 @@ async function paint({
       if (images[index] && (await drawWmsBlock(context, block, images[index], { opacity: layer.opacity }))) drawn = true;
     }
     // As on the map: its legend when it drew something on what the preview shows.
-    const legend = drawn ? await fetchTile(wmsLegendUrl(layer)).catch(() => null) : null;
-    if (legend) legendExtra.push(await legendImageEntry(legend));
+    if (drawn) legendExtra.push(...(await wmsLegendEntries(layer, legendImageEntry)));
   }
 
   context.save();

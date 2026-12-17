@@ -8,7 +8,8 @@ import { TILE_SIZE, fetchTile } from './tiles.js';
 
 // Bounds of the Web Mercator world, in metres: the projection squares the globe between these values.
 const WORLD_LIMIT = 20037508.342789244;
-// The Géorisques service refuses images larger than this, and other WMS have similar limits.
+// The Géorisques service refuses images larger than this, and other WMS have similar limits. A layer can ask for
+// smaller ones.
 const MAX_SIDE = 4096;
 
 /**
@@ -18,7 +19,7 @@ const MAX_SIDE = 4096;
  * `minZoom`, it is asked for at that zoom and drawn smaller: such a service refuses to draw anything at too
  * small a scale, and a reduced view would come back empty.
  */
-export function wmsRequests(layer, extent, { maxSide = MAX_SIDE } = {}) {
+export function wmsRequests(layer, extent, { maxSide = layer.maxSide ?? MAX_SIDE } = {}) {
   const asked = Math.max(extent.zoom, layer.minZoom ?? 0);
   const dataZoom = Math.min(asked, layer.dataMaxZoom ?? asked);
   const scale = 2 ** (extent.zoom - dataZoom);
@@ -89,6 +90,17 @@ export function wmsLegendUrl(layer) {
     ...(layer.wmsStyle ? { STYLE: layer.wmsStyle } : {}),
   });
   return `${layer.url}${layer.url.includes('?') ? '&' : '?'}${parameters}`;
+}
+
+/**
+ * Legend entries of a layer that drew something on the map: those the catalog declares, for a service that
+ * publishes none, or else the image of the service. `toEntry(bytes)` reads that image, as each platform does.
+ */
+export async function wmsLegendEntries(layer, toEntry) {
+  if (layer.legend) return layer.legend;
+  const image = await fetchTile(wmsLegendUrl(layer)).catch(() => null);
+  const entry = image && (await toEntry(image));
+  return entry ? [entry] : [];
 }
 
 /** A GetMap request for a part of the image, in Web Mercator, on a transparent background. */
