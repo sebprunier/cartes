@@ -6,6 +6,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ## [Non publié]
 
+### Sécurité
+
+- sharp passe de la 0.35.4 à la 0.35.6, qui corrige une faille de librsvg ([GHSA-wq5f-xc86-pv6w](https://github.com/advisories/GHSA-wq5f-xc86-pv6w)) : sous certaines conditions, un SVG malveillant pouvait exécuter du code sur un serveur Linux. L'application de bureau passe d'Electron 44.4.1 à 44.13.2, avec les correctifs publiés depuis.
+
 ## [1.0.1] – 2026-10-01
 
 Version de sécurité, pour l'API : voir l'avis [GHSA-wwgq-4wf7-9558](https://github.com/sebprunier/cartes/security/advisories/GHSA-wwgq-4wf7-9558). Mettez à jour toute instance de `cartes serveur`, en lui ajoutant `CARTES_HOTE=0.0.0.0` si elle est hébergée. Les autres outils gagnent le correctif du cache des couches perso et les limites de taille des réponses et des images.
