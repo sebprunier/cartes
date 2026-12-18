@@ -132,6 +132,8 @@ if (engine.newerVersion) {
 
 // What only makes sense on the web page — such as a link to download the desktop application — is left out of it.
 if (engine.desktop) for (const link of document.querySelectorAll('[data-web-only]')) link.hidden = true;
+// The links that leave it open in the browser: the style says so instead of « nouvel onglet ».
+if (engine.desktop) document.documentElement.classList.add('desktop');
 
 let municipality;
 let pendingSearch;
@@ -221,9 +223,7 @@ function mapLayerItem(chosen) {
   header.className = 'map-layer-header';
   const name = document.createElement('span');
   name.textContent = layer.name;
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = 'Retirer';
+  const remove = removeButton(`la couche ${layer.name}`);
   remove.addEventListener('click', () => {
     const position = mapLayers.indexOf(chosen);
     mapLayers.splice(position, 1);
@@ -1086,6 +1086,7 @@ function geocodingReport(layer, index) {
     const summaryLine = document.createElement('summary');
     summaryLine.textContent = `Voir les ${doubtful.length} adresse${doubtful.length > 1 ? 's' : ''} à vérifier ou introuvable${doubtful.length > 1 ? 's' : ''}`;
     const table = document.createElement('table');
+    table.setAttribute('aria-label', `Adresses à vérifier ou introuvables de ${fileName}`);
     const head = table.createTHead().insertRow();
     for (const title of ['Ligne', 'Adresse du fichier', 'Trouvée par le service', 'Score']) {
       const cell = document.createElement('th');
@@ -1196,7 +1197,7 @@ async function drawPreviewViews() {
   detailCenter = { x: 0.5, y: 0.5 };
   await drawPreview(async (request) => {
     const { overview, overviewZoom, ...detail } = await renderPreview(request);
-    previewOverview.replaceChildren(overviewCanvas(overview, request));
+    previewOverview.replaceChildren(describedBy(overviewCanvas(overview, request), previewOverviewCaption));
     previewOverviewCaption.textContent =
       `Commune entière, réduite (zoom ${overviewZoom}) : la légende et la mention des sources y paraissent ` +
       'plus grandes que sur la carte finale.';
@@ -1220,7 +1221,7 @@ async function drawPreview(draw) {
     const { detail, wholeMap } = await draw(request);
     const { width, height } = extentFromBbox(request.bbox, request.zoom, request.margin);
     detailShare = { x: Math.min(1, detail.width / width), y: Math.min(1, detail.height / height) };
-    previewDetail.replaceChildren(displayable(detail));
+    previewDetail.replaceChildren(describedBy(displayable(detail), previewDetailCaption));
     previewDetailCaption.textContent = wholeMap
       ? `Carte entière au zoom ${request.zoom}, à l'échelle réelle.`
       : `Extrait au zoom ${request.zoom}, à l'échelle réelle : un pixel de l'aperçu est un pixel de la carte. ` +
@@ -1258,6 +1259,13 @@ function overviewCanvas(offscreen, request) {
   return canvas;
 }
 
+/** A canvas named to a screen reader by the caption below it, which says what it shows (RGAA 1.1). */
+function describedBy(canvas, caption) {
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-labelledby', caption.id);
+  return canvas;
+}
+
 /** A canvas of the page showing what was drawn away from it, in an OffscreenCanvas. */
 function displayable(offscreen) {
   const canvas = document.createElement('canvas');
@@ -1287,18 +1295,18 @@ function layerItem(layer, index) {
   name.setAttribute('aria-label', 'Nom du jeu de données');
   name.addEventListener('input', () => {
     layer.name = name.value;
+    remove.lastChild.textContent = ` le fichier ${layer.name}`;
     clearPreview();
   });
   name.addEventListener('blur', () => {
     if (name.value.trim()) return;
     layer.name = name.value = layer.defaultName;
+    remove.lastChild.textContent = ` le fichier ${layer.name}`;
   });
   const count = document.createElement('span');
   count.className = 'layer-count';
   count.textContent = `${layer.features.length.toLocaleString('fr-FR')} élément${layer.features.length > 1 ? 's' : ''}`;
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.textContent = 'Retirer';
+  const remove = removeButton(`le fichier ${layer.name}`);
   remove.addEventListener('click', () => {
     layers.splice(index, 1);
     showLayers();
@@ -1653,6 +1661,20 @@ function announce(message, { urgent = false } = {}) {
   region.textContent = '';
   // Filled in a later task than the emptying: in the same one, a screen reader would hear no change.
   setTimeout(() => (region.textContent = message), 100);
+}
+
+/**
+ * A « Retirer » button, named to a screen reader after what it removes: several of them, alike, said nothing of
+ * which was which. The accessible name begins with the visible word, as voice control needs.
+ */
+function removeButton(what) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  const named = document.createElement('span');
+  named.className = 'visually-hidden';
+  named.textContent = ` ${what}`;
+  button.append('Retirer', named);
+  return button;
 }
 
 /**

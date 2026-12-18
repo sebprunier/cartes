@@ -68,6 +68,33 @@ code {
   font-size: 0.86em;
 }
 
+/* The link to the content, first of the page: shown only when it has the focus, as in the documentation. */
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 0.75rem;
+  z-index: 20;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+}
+
+/* A link that opens elsewhere says so: an arrow to the eye, words to a screen reader — the text after the slash
+   replaces the arrow. In the application, such a link opens in the browser, which is said instead. */
+a[target='_blank']:not(.brand)::after {
+  content: '\00a0↗' / ' (nouvel onglet)';
+  font-size: 0.85em;
+}
+
+.desktop a[target='_blank']:not(.brand)::after {
+  content: '\00a0↗' / ' (dans le navigateur)';
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

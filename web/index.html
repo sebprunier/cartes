@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>cartes — cartes détaillées des communes de France</title>
+    <title>Générer une carte — cartes</title>
     <meta
       name="description"
       content="Générez la carte détaillée d'une commune française, prête à imprimer en grand format."
@@ -12,12 +12,13 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
     <header class="topbar">
       <div class="topbar-inner">
         <a class="brand" href="https://sebprunier.github.io/cartes/" target="_blank" rel="noopener">
           <img src="logo.png" alt="" width="32" height="32" /><span>cartes</span>
         </a>
-        <nav class="topnav" aria-label="Liens">
+        <nav class="topnav" aria-label="Documentation et code source">
           <a href="https://sebprunier.github.io/cartes/prise-en-main.html" target="_blank" rel="noopener">Documentation</a>
           <a class="secondary-link" href="https://sebprunier.github.io/cartes/application-de-bureau.html" target="_blank" rel="noopener" data-web-only>Application de bureau</a>
           <a class="secondary-link" href="https://sebprunier.github.io/cartes/api.html" target="_blank" rel="noopener">API</a>
@@ -26,7 +27,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="contenu">
       <div id="update-banner" class="update-banner" role="status" hidden>
         <p>
           <strong id="update-version"></strong> est disponible.
@@ -136,9 +137,9 @@
           </p>
         </div>
 
-        <h3>Dimensions selon le niveau de zoom</h3>
+        <h3 id="estimates-title">Dimensions selon le niveau de zoom</h3>
         <div class="table-wrapper">
-          <table id="estimates">
+          <table id="estimates" aria-labelledby="estimates-title">
             <thead>
               <tr>
                 <th>Zoom</th>
@@ -172,8 +173,8 @@
           <span id="map-layers-empty" class="note">Aucune couche pour l'instant.</span>
         </p>
 
-        <dialog id="layer-chooser">
-          <h3>Couches disponibles</h3>
+        <dialog id="layer-chooser" aria-labelledby="layer-chooser-title">
+          <h3 id="layer-chooser-title">Couches disponibles</h3>
           <p>
             <label for="layer-search" class="visually-hidden">Rechercher une couche</label>
             <input id="layer-search" type="search" placeholder="Rechercher une couche…" />
@@ -185,8 +186,8 @@
           </p>
         </dialog>
 
-        <dialog id="custom-layer-form">
-          <h3>Ajouter une couche personnalisée</h3>
+        <dialog id="custom-layer-form" aria-labelledby="custom-layer-form-title">
+          <h3 id="custom-layer-form-title">Ajouter une couche personnalisée</h3>
           <fieldset class="custom-layer-kind">
             <legend>Ce que publie le service</legend>
             <label><input type="radio" name="custom-layer-kind" value="tiles" checked /> Des tuiles</label>
@@ -317,7 +318,7 @@
           <button id="cancel" type="button" class="secondary" hidden>Annuler</button>
         </p>
         <ul id="progress-line" hidden></ul>
-        <p id="result" hidden></p>
+        <div id="result" hidden></div>
         <p id="error" class="error" hidden></p>
       </section>
 
