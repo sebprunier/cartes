@@ -44,6 +44,7 @@ node src/node/cli.js --aide
 | `src/core/colors.js` | contrôle des couleurs lues dans un fichier ou une tuile, avant qu'elles n'entrent dans le dessin |
 | `src/core/outside.js` | ce qui est dessiné hors de la commune : les quatre réglages, et les pixels de l'image qui sont dans la commune, ligne par ligne |
 | `src/core/layers.js` | lecture des données ajoutées (GeoJSON, CSV) et conversion en formes |
+| `src/core/legend.js` | coin de la légende : celui où elle cache le moins les données ajoutées, puis la commune |
 | `src/core/geocoding.js` | géocodage des adresses d'un CSV par la Géoplateforme, et classement de chaque réponse |
 | `src/core/print.js` | tailles d'impression et formats de papier |
 | `src/core/estimates.js` | mémoire nécessaire et poids estimé des fichiers |

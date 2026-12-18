@@ -29,7 +29,7 @@ L'outil est libre et gratuit. Les données viennent de services publics — IGN,
 Une image — PNG ou JPEG, et TIFF dans l'application de bureau et en ligne de commande — qui porte :
 
 - le **contour de la commune**, tracé d'après les limites officielles d'ADMIN EXPRESS ;
-- les **données ajoutées**, avec leurs étiquettes et une **légende** en bas à gauche ;
+- les **données ajoutées**, avec leurs étiquettes et une **légende**, en bas à gauche ou dans le coin où elle ne cache rien ;
 - la **mention des sources** en bas à droite, avec la date de mise à jour de chaque donnée et la date de génération.
 
 ![La carte entière de Colombiers au zoom 16, avec son contour, les points d'apport volontaire, leur légende en bas à gauche et la mention des sources en bas à droite](images/exemple-colombiers-entiere.jpg "Colombiers (Vienne) au zoom 16 : 5 104 × 3 904 pixels, soit 86 × 66 cm à 150 dpi. Image réduite ici.")

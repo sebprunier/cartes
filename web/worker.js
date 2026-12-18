@@ -3,7 +3,8 @@
 import { BASEMAPS } from './core/basemaps.js';
 import { estimateFileSize } from './core/estimates.js';
 import { withUpdateDates } from './core/metadata.js';
-import { layersSource } from './core/layers.js';
+import { layersShapes, layersSource } from './core/layers.js';
+import { legendWarning } from './core/legend.js';
 import {
   checkMapLayer,
   chooseMapLayers,
@@ -38,6 +39,7 @@ import {
   drawVeil,
   drawWmsBlock,
   legendImageEntry,
+  legendPlacement,
   toBlob,
 } from './render.js';
 
@@ -262,8 +264,13 @@ async function generate({
   }
   if (outline) drawBoundary(context, boundary, extent);
   if (mode.name === 'garder') drawLabels(context, zoneLabels);
-  drawLayers(context, layers, extent);
-  if (legend) drawLegend(context, layers, extent, legendExtra);
+  // The legend goes where it hides the least of the data; the labels it would cover make way for it.
+  let shapes = layersShapes(layers, extent);
+  const placed = legend ? legendPlacement(context, layers, extent, legendExtra, { shapes, boundary }) : undefined;
+  if (placed?.touched > 0) shapes = layersShapes(layers, extent, { avoid: [placed.box] });
+  if (placed?.hidden > 0) warnings.push(legendWarning(placed.hidden));
+  drawLayers(context, shapes);
+  if (placed) drawLegend(context, placed);
   const sources = await datedSources;
   const added = layersSource(layers);
   if (added) sources.push(added);

@@ -63,7 +63,7 @@ Sur ce fond, l'outil pose ensuite ses calques, du dessous vers le dessus. Voici 
 
 ![La même carte, avec en plus le contour rouge de la commune et les points d'apport volontaire, chacun avec son étiquette](images/comment-calques-3-contour-donnees.png "3. Le contour de la commune et les points d'apport volontaire.")
 
-**La légende**, en bas à gauche, et **la mention des sources**, en bas à droite, avec la date de chaque donnée.
+**La légende**, en bas à gauche, ou dans le coin du haut où elle cache moins vos données, et **la mention des sources**, en bas à droite, avec la date de chaque donnée.
 
 ![La carte terminée, avec la légende en bas à gauche et la mention des sources en bas à droite](images/comment-calques-4-legende-sources.png "4. La légende et la mention des sources : la carte est terminée.")
 

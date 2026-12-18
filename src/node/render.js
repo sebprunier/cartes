@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { CHANNELS, LUMINANCE, assemblePixels, blendPixels, copyPixels } from '../core/image.js';
 import { layersShapes } from '../core/layers.js';
 import { legendEntries, legendTitle } from '../core/layers.js';
+import { placeLegend } from '../core/legend.js';
 import {
   ATTRIBUTION_COLOR,
   OUTLINE_COLOR,
@@ -177,8 +178,8 @@ export function boundaryOutline(boundary, extent) {
  * for every block of the image. The layers are shaped together, so that their labels do not write over
  * each other.
  */
-export function layerOverlays(layers, extent) {
-  return layersShapes(layers, extent).flatMap(layerElements);
+export function layerOverlays(layers, extent, shapes = layersShapes(layers, extent)) {
+  return shapes.flatMap(layerElements);
 }
 
 /** Overlays drawing the shapes of a vector layer: one per shape, each with the area it covers. */
@@ -277,8 +278,12 @@ function textImage(text, fontSize, maxWidth, { bold = false } = {}) {
     .toBuffer({ resolveWithObject: true });
 }
 
-/** SVG elements showing the legend of the data layers, in the bottom left corner of the image. */
-export async function legendOverlay(layers, extent, extra = []) {
+/**
+ * SVG elements showing the legend of the data layers, in the corner where it hides the least of them (see
+ * legend.js): `shapes` are those of the data layers, `boundary` the municipality, and `corner` forces a corner.
+ * Says, with the overlay, the corner taken and what the legend hides or touches there.
+ */
+export async function legendOverlay(layers, extent, extra = [], { shapes, boundary, corner } = {}) {
   const entries = legendEntries(layers, extent, extra);
   if (entries.length === 0) return undefined;
 
@@ -294,8 +299,12 @@ export async function legendOverlay(layers, extent, extra = []) {
     extent,
   });
 
-  const x = padding;
-  const y = extent.height - boxHeight - padding;
+  const placed = placeLegend({ width: boxWidth, height: boxHeight }, extent, padding, {
+    shapes: shapes ?? layersShapes(layers, extent),
+    boundary,
+    corner,
+  });
+  const { x, y } = placed.box;
   const elements = [
     `<rect x="${x}" y="${y}" width="${boxWidth}" height="${boxHeight}" fill="white" fill-opacity="0.85"/>`,
     image(title, x + padding, y + padding + lineHeight / 2),
@@ -316,7 +325,8 @@ export async function legendOverlay(layers, extent, extra = []) {
     }
     top += height;
   });
-  return { svg: elements.join(''), box: box(x, y, boxWidth, boxHeight) };
+  const { corner: taken, hidden, touched } = placed;
+  return { svg: elements.join(''), box: placed.box, corner: taken, hidden, touched };
 }
 
 /** A text rendered by sharp, placed with its middle on the given line. */

@@ -3,7 +3,7 @@
 // its center at real size, which tells whether the labels will still be readable once printed.
 
 import { BASEMAPS } from './core/basemaps.js';
-import { layersSource } from './core/layers.js';
+import { layersShapes, layersSource } from './core/layers.js';
 import {
   chooseMapLayers,
   drawnAtZoom,
@@ -37,6 +37,7 @@ import {
   drawVeil,
   drawWmsBlock,
   legendImageEntry,
+  legendPlacement,
 } from './render.js';
 
 // Sizes in pixels of the two views, chosen to stay readable on a page without downloading many tiles.
@@ -67,7 +68,7 @@ function urbanPlanOf(layer, boundary, extent) {
  * given as a fraction of the map, its center by default.
  */
 export async function renderPreview(request, center) {
-  const { basemapId, boundary, bbox, margin, grayscale, outline, outside, mapLayers = [], layers, legend } = request;
+  const { basemapId, boundary, bbox, zoom, margin, grayscale, outline, outside, mapLayers = [], layers, legend } = request;
   const basemap = BASEMAPS[basemapId];
   // A layer published by vintage gets the most recent one the municipality has, as on the map.
   const { layers: chosen } = await resolveMapLayers(chooseMapLayers(mapLayers), centerOf(bbox));
@@ -102,6 +103,7 @@ export async function renderPreview(request, center) {
       outside,
       layers,
       legend,
+      legendFor: extentFromBbox(bbox, zoom, margin),
       attribution,
     }),
     renderDetail(request, center),
@@ -161,6 +163,7 @@ async function paint({
   outside,
   layers,
   legend,
+  legendFor,
   attribution,
 }) {
   const { canvas, context } = createCanvas(area.width, area.height);
@@ -259,8 +262,19 @@ async function paint({
   if (mode.veil > 0) drawVeil(context, shown, boundaryData, mode.veil);
   if (boundary) drawBoundary(context, boundary, sizedFor);
   if (mode.name === 'garder') for (const { labels } of zonings) drawLabels(context, labels);
-  drawLayers(context, layers, sizedFor);
-  if (legend) drawLegend(context, layers, sizedFor, legendExtra);
+  // As on the map, the legend goes where it hides the least of the data, and the labels make way for it. The
+  // miniature shows it in the corner the map will have it in: `legendFor` is the extent of the map.
+  let shapes = layersShapes(layers, sizedFor);
+  let placed;
+  if (legend) {
+    const corner = legendFor
+      ? legendPlacement(context, layers, legendFor, legendExtra, { boundary: municipality })?.corner
+      : undefined;
+    placed = legendPlacement(context, layers, sizedFor, legendExtra, { shapes, boundary: municipality, corner });
+  }
+  if (placed?.touched > 0) shapes = layersShapes(layers, sizedFor, { avoid: [placed.box] });
+  drawLayers(context, shapes);
+  if (placed) drawLegend(context, placed);
   if (attribution) drawAttribution(context, await attribution, sizedFor);
   context.restore();
   return canvas;

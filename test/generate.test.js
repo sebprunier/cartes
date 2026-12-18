@@ -157,6 +157,37 @@ describe('generateMap', () => {
     assert.ok(kept.point[1] < 100, `${kept.point}`);
   });
 
+  it('puts the legend in the corner where it hides no point of the data, and says when there is none', async () => {
+    const { extent } = request();
+    const pointsAt = (corners) =>
+      readLayer(
+        JSON.stringify({
+          type: 'FeatureCollection',
+          features: corners.map((coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates } })),
+        }),
+        { fileName: 'points.geojson', color: '#b3261e' },
+      );
+    const pixel = (lonLat) =>
+      lonLatToPixel(...lonLat, extent.zoom).map((value, index) => Math.round(value - [extent.xMin, extent.yMin][index]));
+    const bottomLeft = [0.4205, 46.7705];
+    const outputPath = path.join(tempDir, 'legende.png');
+    const moved = await generateMap(request({ outputPath, layers: [pointsAt([bottomLeft])] }));
+    assert.deepEqual(moved.warnings, []);
+    const { data, info } = await sharp(outputPath).raw().toBuffer({ resolveWithObject: true });
+    const at = ([x, y]) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)];
+    // The point is drawn as it is, in red, and the legend is in the top left corner instead, on its light box.
+    const red = at(pixel(bottomLeft));
+    assert.ok(red[0] > 150 && red[1] < 80, `${red}`);
+    assert.ok(at([8, 8]).every((value) => value > 245), `${at([8, 8])}`);
+
+    // A point in each corner the legend can take: it stays where it always was, and the map says what it hides.
+    const everywhere = pointsAt([bottomLeft, [0.4205, 46.7895], [0.4445, 46.7895]]);
+    const hiding = await generateMap(request({ outputPath, layers: [everywhere] }));
+    assert.deepEqual(hiding.warnings, [
+      'La légende cache 1 objet des données ajoutées, dans chacun des coins où elle peut aller : retirez-la pour le voir.',
+    ]);
+  });
+
   it('stops on an aborted signal, before writing anything', async () => {
     const outputPath = path.join(tempDir, 'annulee.png');
     await assert.rejects(

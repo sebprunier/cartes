@@ -125,7 +125,7 @@ export function shapeInside(rings, { spans, boundaryRings: boundary }, { surface
 }
 
 /** Even-odd test of a point against rings. */
-function pointInRings(rings, x, y) {
+export function pointInRings(rings, x, y) {
   let inside = false;
   for (const ring of rings) {
     for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index++) {

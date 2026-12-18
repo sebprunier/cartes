@@ -4,7 +4,8 @@
 
 import { canUsePalette } from '../core/basemaps.js';
 import { estimateFileSize } from '../core/estimates.js';
-import { layerWarning, layersSource } from '../core/layers.js';
+import { layerWarning, layersShapes, layersSource } from '../core/layers.js';
+import { legendWarning } from '../core/legend.js';
 import {
   checkMapLayer,
   drawnAtZoom,
@@ -283,8 +284,13 @@ export async function generateMap(
     veilOutside(pixels, extent.width, extent.height, spans, mode.veil);
     if (outline) overlays.push(boundaryOutline(boundary, extent));
   }
-  overlays.push(...layerOverlays(layers, extent));
-  if (legend) overlays.push(await legendOverlay(layers, extent, legendExtra));
+  // The legend goes where it hides the least of the data; the labels it would cover make way for it.
+  let shapes = layersShapes(layers, extent);
+  const legendDrawing = legend ? await legendOverlay(layers, extent, legendExtra, { shapes, boundary }) : undefined;
+  if (legendDrawing?.touched > 0) shapes = layersShapes(layers, extent, { avoid: [legendDrawing.box] });
+  if (legendDrawing?.hidden > 0) warnings.push(legendWarning(legendDrawing.hidden));
+  overlays.push(...layerOverlays(layers, extent, shapes));
+  if (legendDrawing) overlays.push(legendDrawing);
 
   const sources = await datedSources;
   const added = layersSource(layers);

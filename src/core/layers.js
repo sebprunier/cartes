@@ -444,11 +444,12 @@ function dominantShape(features) {
 
 /**
  * Shapes of several layers, with the labels of all of them placed in a single pass: two files drawn on the
- * same map must not write over each other. The order of the layers gives the priority.
+ * same map must not write over each other. The order of the layers gives the priority. No label is written
+ * over the boxes of `avoid`, such as the legend.
  */
-export function layersShapes(layers, extent) {
+export function layersShapes(layers, extent, { avoid = [] } = {}) {
   const shapes = layers.map((layer) => layerShapes(layer, extent));
-  placeLabels(shapes.flatMap(({ points }) => points), extent);
+  placeLabels(shapes.flatMap(({ points }) => points), extent, avoid);
   return shapes;
 }
 
@@ -495,6 +496,7 @@ export function layerShapes(layer, extent) {
     if (!rings.some((ring) => ring.some(([x, y]) => inside(x, y, extent, scale / 10)))) continue;
     paths.push({
       path: pathData(rings, feature.shape === 'polygon'),
+      rings,
       box: boxOf(rings, feature.style.strokeWidth ?? strokeWidth),
       color,
       strokeWidth: feature.style.strokeWidth ?? strokeWidth,
@@ -524,9 +526,9 @@ export function labelFontSize(extent, factor = 1) {
  * that would overlap another label or symbol: two labels written on top of each other are unreadable, while
  * a point without its label stays understandable thanks to the legend.
  */
-function placeLabels(points, extent) {
+function placeLabels(points, extent, avoid = []) {
   // The symbols are obstacles from the start: a label never covers a point.
-  const taken = points.map(({ x, y, radius }) => box(x - radius, y - radius, 2 * radius, 2 * radius));
+  const taken = [...avoid, ...points.map(({ x, y, radius }) => box(x - radius, y - radius, 2 * radius, 2 * radius))];
 
   for (const point of points) {
     if (!point.label) continue;

@@ -1,6 +1,7 @@
 // Rendering of the map on a canvas, in the browser: tiles, outline and attribution.
 
 import { layersShapes, legendEntries, legendTitle } from './core/layers.js';
+import { placeLegend } from './core/legend.js';
 import {
   ATTRIBUTION_BACKGROUND,
   ATTRIBUTION_COLOR,
@@ -156,11 +157,11 @@ export function drawBoundary(context, boundary, extent) {
 }
 
 /**
- * Draws the data layers: zones and lines, then points and their labels. They are shaped together, so that the
- * labels of two layers do not write over each other.
+ * Draws the data layers, from their shapes (`layersShapes`): zones and lines, then points and their labels. They
+ * are shaped together, so that the labels of two layers do not write over each other.
  */
-export function drawLayers(context, layers, extent) {
-  for (const shapes of layersShapes(layers, extent)) drawShapes(context, shapes);
+export function drawLayers(context, shapes) {
+  for (const layer of shapes) drawShapes(context, layer);
 }
 
 /** Draws filled and stroked paths, shared by the data layers and the layers drawn from vector tiles. */
@@ -231,26 +232,40 @@ function drawShapes(context, { points, paths, fontSize }) {
   context.restore();
 }
 
-/** Draws the legend of the data layers in the bottom left corner. */
-export function drawLegend(context, layers, extent, extra = []) {
+/**
+ * The legend of the data layers, measured with the fonts of `context`, and its place: the corner where it hides
+ * the least of them (see legend.js), `shapes` being those of the data layers and `boundary` the municipality;
+ * `corner` forces a corner. Undefined when there is nothing to show.
+ */
+export function legendPlacement(context, layers, extent, extra = [], { shapes, boundary, corner } = {}) {
   const entries = legendEntries(layers, extent, extra);
-  if (entries.length === 0) return;
+  if (entries.length === 0) return undefined;
 
   const layout = legendLayout(extent);
-  const { fontSize, padding, symbolSize, lineHeight } = layout;
   const title = legendTitle(layers, extra);
+  context.save();
+  context.font = `bold ${layout.fontSize}px sans-serif`;
+  const titleWidth = context.measureText(title).width;
+  context.font = `${layout.fontSize}px sans-serif`;
+  const labelWidths = entries.map((entry) => (entry.image ? 0 : context.measureText(entry.label).width));
+  context.restore();
+  const sized = legendBoxLayout({ entries, titleWidth, labelWidths, layout, extent });
+  const placed = placeLegend({ width: sized.boxWidth, height: sized.boxHeight }, extent, layout.padding, {
+    shapes: shapes ?? layersShapes(layers, extent),
+    boundary,
+    corner,
+  });
+  return { ...sized, ...placed, title, layout };
+}
+
+/** Draws the legend placed by `legendPlacement`. */
+export function drawLegend(context, legend) {
+  const { title, layout, rows, symbolWidth, boxWidth, boxHeight } = legend;
+  const { fontSize, padding, symbolSize, lineHeight } = layout;
+  const { x, y } = legend.box;
   context.save();
   context.textBaseline = 'middle';
   context.textAlign = 'left';
-
-  context.font = `bold ${fontSize}px sans-serif`;
-  const titleWidth = context.measureText(title).width;
-  context.font = `${fontSize}px sans-serif`;
-  const labelWidths = entries.map((entry) => (entry.image ? 0 : context.measureText(entry.label).width));
-  const { rows, symbolWidth, boxWidth, boxHeight } = legendBoxLayout({ entries, titleWidth, labelWidths, layout, extent });
-
-  const x = padding;
-  const y = extent.height - boxHeight - padding;
   context.fillStyle = ATTRIBUTION_BACKGROUND;
   context.fillRect(x, y, boxWidth, boxHeight);
 

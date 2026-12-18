@@ -129,6 +129,8 @@ Une carte qui dessine des adresses géocodées cite la Base Adresse Nationale, e
 
 ### Ce qu'il faut savoir
 
+La légende se place dans le coin où elle ne cache aucune de vos données : en bas à gauche d'ordinaire, sinon en haut à gauche ou en haut à droite — le coin en bas à droite est celui de la mention des sources. Entre deux coins où elle ne cache rien, elle va dans celui où elle recouvre nettement moins la commune. Les étiquettes qu'elle couvrirait sont écrites ailleurs autour de leur point. Quand elle cache des données dans chacun de ces coins, la carte le signale : retirez la légende pour les voir, ou, en ligne de commande et dans l'API, élargissez la marge autour de la commune.
+
 Une étiquette qui en recouvrirait une autre est déplacée autour de son point, et abandonnée s'il n'y a pas la place : son point reste dessiné, et la légende suffit à le comprendre. Au-delà de 5 000 objets, l'outil prévient que beaucoup d'étiquettes ne seront pas écrites. Des points plus grands laissent moins de place : sur 81 points répartis dans Châtellerault, au zoom 15, 71 gardent leur nom en taille normale, 56 en grande et 47 en très grande.
 
 Vous êtes responsable des droits sur les fichiers que vous ajoutez. Les données produites par la commune ne posent en général pas de difficulté ; celles récupérées ailleurs sont à vérifier auprès de leur producteur.
