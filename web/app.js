@@ -1128,6 +1128,8 @@ function geocodingReport(layer, index) {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.checked = unverified;
+    // Drawing them reads the file again, and draws the list again: the box gets the focus back.
+    box.dataset.focusKey = 'a-verifier';
     box.addEventListener('change', () => drawUnverified(index, box.checked));
     label.append(box, ` Dessiner aussi ${summary.check > 1 ? `les ${summary.check} adresses` : "l'adresse"} à vérifier`);
     actions.append(label);
@@ -1283,9 +1285,17 @@ function displayable(offscreen) {
   return canvas;
 }
 
+/**
+ * Draws the list of the files again. A control that had the focus in it — a drop-down, a box — is found again in
+ * the new list, by its key and its file, so that the focus does not fall back to the top of the page.
+ */
 function showLayers() {
+  const focused = layersList.contains(document.activeElement) ? document.activeElement : undefined;
+  const key = focused?.dataset.focusKey;
+  const position = [...layersList.children].findIndex((item) => item.contains(focused));
   layersList.replaceChildren(...layers.map(layerItem));
   legendChoice.hidden = layers.length === 0;
+  if (key) layersList.children[position]?.querySelector(`[data-focus-key="${key}"]`)?.focus();
 }
 
 /** One layer of the list: its name, the properties used for the legend and the colors, and its categories. */
@@ -1331,11 +1341,11 @@ function layerItem(layer, index) {
     choices.className = 'layer-choices';
     if (layer.properties.length > 0) {
       choices.append(
-        propertyChoice('Légende', layer.categoryProperty, '— le fichier —', layer.properties, (property) =>
-          update(index, { categoryProperty: property }),
+        propertyChoice('Légende', 'categorie', layer.categoryProperty, '— le fichier —', layer.properties, (choice) =>
+          update(index, { categoryProperty: choice }),
         ),
-        propertyChoice('Couleurs', layer.colorProperty, '— automatiques —', layer.properties, (property) =>
-          update(index, { colorProperty: property }),
+        propertyChoice('Couleurs', 'couleur', layer.colorProperty, '— automatiques —', layer.properties, (choice) =>
+          update(index, { colorProperty: choice }),
         ),
       );
     }
@@ -1371,10 +1381,14 @@ function layerItem(layer, index) {
   return item;
 }
 
-/** A drop-down choosing the property that carries the categories or the colors of a layer. */
-function propertyChoice(label, selected, noneLabel, properties, onChange) {
+/**
+ * A drop-down choosing the property that carries the categories or the colors of a layer. Its choice draws the
+ * list again: `key` finds it there, to give it back the focus.
+ */
+function propertyChoice(label, key, selected, noneLabel, properties, onChange) {
   const wrapper = document.createElement('label');
   const select = document.createElement('select');
+  select.dataset.focusKey = key;
   select.append(new Option(noneLabel, ''), ...properties.map((property) => new Option(property, property)));
   select.value = selected ?? '';
   select.addEventListener('change', () => onChange(select.value || undefined));
