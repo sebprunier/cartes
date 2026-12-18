@@ -314,6 +314,24 @@ input[type='range']:focus {
   box-shadow: none;
 }
 
+/* Focus: a solid outline, more visible than the halo, which stays — 3:1 at least against the page and the cards
+   (RGAA 10.7). The pale halo alone stood at 1.35:1, and on the green button nothing else changed. */
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible,
+canvas:focus-visible,
+#drop-zone:has(:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* The municipality highlighted with the arrows, the focus staying in the field: outlined as well. */
+#results li[aria-selected='true'] {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+
 /* Boutons : secondaires par défaut, le bouton principal de chaque étape est vert. */
 
 button {
@@ -356,7 +374,9 @@ button.large {
 }
 
 button:disabled,
-button:disabled:hover {
+button:disabled:hover,
+button[aria-disabled='true'],
+button[aria-disabled='true']:hover {
   border-color: var(--line);
   background: var(--soft);
   color: var(--muted);

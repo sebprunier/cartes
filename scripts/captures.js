@@ -153,7 +153,8 @@ const STEPS = [
       button.click();
       const views = document.getElementById('preview-views');
       const weighed = () => document.getElementById('preview').textContent.includes('≈');
-      await captures.wait(() => captures.shown(views) && !button.disabled && weighed(), "l'aperçu", 180000);
+      const busy = () => button.getAttribute('aria-disabled') === 'true';
+      await captures.wait(() => captures.shown(views) && !busy() && weighed(), "l'aperçu", 180000);
       // The extract is placed on the village by a click on its town hall in the miniature, as the page offers.
       const miniature = document.querySelector('#preview-overview canvas');
       const detail = document.querySelector('#preview-detail canvas');
@@ -164,7 +165,7 @@ const STEPS = [
         clientY: box.top + ${townHall.y} * box.height,
       }));
       const moved = () => document.querySelector('#preview-detail canvas') !== detail;
-      await captures.wait(() => moved() && !button.disabled, "l'extrait déplacé", 180000);`,
+      await captures.wait(() => moved() && !busy(), "l'extrait déplacé", 180000);`,
     frame: `captures.frame(document.getElementById('preview'))`,
   },
   {

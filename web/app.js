@@ -104,6 +104,8 @@ const searchError = element('search-error');
 const dataError = element('data-error');
 const previewError = element('preview-error');
 const zoomNote = element('zoom-note');
+const statusRegion = element('announce-status');
+const alertRegion = element('announce-alert');
 
 // The engine sets what the platform can do: highest zoom level and output formats.
 const MAX_ZOOM = engine.maxZoom;
@@ -223,9 +225,12 @@ function mapLayerItem(chosen) {
   remove.type = 'button';
   remove.textContent = 'Retirer';
   remove.addEventListener('click', () => {
-    mapLayers.splice(mapLayers.indexOf(chosen), 1);
+    const position = mapLayers.indexOf(chosen);
+    mapLayers.splice(position, 1);
     showMapLayers();
     clearPreview();
+    focusAfterRemoval(mapLayerList, position, addMapLayerButton);
+    announce(`Couche « ${layer.name} » retirée.`);
   });
   header.append(name, remove);
 
@@ -535,9 +540,10 @@ let capabilities;
 let suggested = {};
 
 readCapabilitiesButton.addEventListener('click', async () => {
+  if (isBusy(readCapabilitiesButton)) return;
   hideError(customLayerError);
   forgetDoubt();
-  readCapabilitiesButton.disabled = true;
+  setBusy(readCapabilitiesButton, true);
   readCapabilitiesButton.textContent = 'Lecture…';
   try {
     const read = await engine.readCapabilities(customLayerService.value);
@@ -561,7 +567,7 @@ readCapabilitiesButton.addEventListener('click', async () => {
     customLayerWmsChoice.hidden = true;
     showError(error.message, customLayerError);
   } finally {
-    readCapabilitiesButton.disabled = false;
+    setBusy(readCapabilitiesButton, false);
     readCapabilitiesButton.textContent = 'Lire les couches';
   }
 });
@@ -637,6 +643,7 @@ for (const field of [customLayerUrl, customLayerService, customLayerName, custom
  * download of a map.
  */
 checkCustomLayer.addEventListener('click', async () => {
+  if (isBusy(checkCustomLayer)) return;
   if (doubtful) {
     acceptCustomLayer(doubtful);
     return;
@@ -654,7 +661,7 @@ checkCustomLayer.addEventListener('click', async () => {
     return;
   }
 
-  checkCustomLayer.disabled = true;
+  setBusy(checkCustomLayer, true);
   const said = checkCustomLayer.textContent;
   checkCustomLayer.textContent = 'Vérification…';
   try {
@@ -686,7 +693,7 @@ checkCustomLayer.addEventListener('click', async () => {
       customLayerError,
     );
   } finally {
-    checkCustomLayer.disabled = false;
+    setBusy(checkCustomLayer, false);
     if (!doubtful) checkCustomLayer.textContent = said;
   }
 });
@@ -839,6 +846,12 @@ async function search() {
     );
     searchField.removeAttribute('aria-activedescendant');
     showResults(municipalities.length > 0);
+    const count = municipalities.length;
+    announce(
+      count === 0
+        ? `Aucune commune ne correspond à « ${input} ».`
+        : `${count} commune${count > 1 ? 's' : ''} trouvée${count > 1 ? 's' : ''} : flèche bas pour les parcourir.`,
+    );
   } catch (error) {
     showError(`Recherche impossible : ${error.message}`, searchError);
   }
@@ -959,10 +972,17 @@ function offerGeocoding() {
     geocodingPanel.replaceChildren();
     offerGeocoding();
   };
-  decline.addEventListener('click', close);
+  decline.addEventListener('click', () => {
+    close();
+    // The next file to geocode, if any, or else the zone the file came from.
+    (geocodingPanel.hidden ? fileInput : geocodingPanel.querySelector('button')).focus();
+  });
   accept.addEventListener('click', async () => {
+    // The button disappears with its line: the focus goes to what says how it goes, then to the file added.
+    progress.tabIndex = -1;
     actions.hidden = true;
     progress.hidden = false;
+    progress.focus();
     progress.replaceChildren(spinner(), ` Géocodage de ${addresses}…`);
     try {
       const result = await geocodeCsv(next.text, {
@@ -973,9 +993,13 @@ function offerGeocoding() {
       });
       addGeocodedLayer(next.fileName, result);
       close();
+      const report = layersList.lastElementChild;
+      report?.querySelector('input, button')?.focus();
+      announce(`${next.fileName} géocodé : ${report?.querySelector('.geocoding-summary')?.textContent ?? ''}`);
     } catch (error) {
       actions.hidden = false;
       progress.hidden = true;
+      accept.focus();
       showError(`${next.fileName} : géocodage impossible (${error.message}). Réessayez plus tard.`, dataError);
     }
   });
@@ -1158,8 +1182,10 @@ function previewRequest() {
  * generating, and both download a sample of tiles, so a single action runs them together.
  */
 async function showPreview() {
-  if (!municipality) return;
+  if (!municipality || isBusy(previewButton)) return;
+  announce('Aperçu en cours.');
   await Promise.all([drawPreviewViews(), estimateWeight()]);
+  if (!previewViews.hidden) announce(`Aperçu prêt, sous le bouton. ${estimateResult.textContent}`);
 }
 
 // Where the extract of the preview is centred on the map, as fractions of it, and the part of the map it shows.
@@ -1182,12 +1208,13 @@ async function drawPreviewViews() {
 async function moveDetail(request, center) {
   detailCenter = center;
   await drawPreview(() => renderDetail(request, center));
+  announce('Extrait déplacé.');
 }
 
 /** Runs a drawing, showing its progress, and places the detail it returns. */
 async function drawPreview(draw) {
   const request = previewRequest();
-  previewButton.disabled = true;
+  setBusy(previewButton, true);
   previewProgress.hidden = false;
   try {
     const { detail, wholeMap } = await draw(request);
@@ -1202,7 +1229,7 @@ async function drawPreview(draw) {
   } catch (error) {
     showError(`Aperçu impossible : ${error.message}`, previewError);
   } finally {
-    previewButton.disabled = false;
+    setBusy(previewButton, false);
     previewProgress.hidden = true;
   }
 }
@@ -1225,7 +1252,7 @@ function overviewCanvas(offscreen, request) {
     if (!center) return;
     // The page does not scroll under an arrow meant for the miniature, even while the extract is being drawn.
     event.preventDefault();
-    if (previewButton.disabled || (center.x === detailCenter.x && center.y === detailCenter.y)) return;
+    if (isBusy(previewButton) || (center.x === detailCenter.x && center.y === detailCenter.y)) return;
     moveDetail(request, center);
   });
   return canvas;
@@ -1276,6 +1303,8 @@ function layerItem(layer, index) {
     layers.splice(index, 1);
     showLayers();
     clearPreview();
+    focusAfterRemoval(layersList, index, fileInput);
+    announce(`Fichier « ${layer.name} » retiré.`);
   });
   header.append(symbol, name, count, remove);
   item.append(header);
@@ -1415,14 +1444,18 @@ async function estimateWeight() {
 
 async function generate() {
   if (!municipality) return;
-  generateButton.disabled = true;
+  // The button is disabled while the map is drawn, which takes the focus off it: Cancel, shown now, gets it.
+  const focused = [generateButton, document.body].includes(document.activeElement);
   cancelButton.hidden = false;
+  if (focused) cancelButton.focus();
+  generateButton.disabled = true;
   clearResult();
   clearErrors();
   showProgressSources();
   const start = performance.now();
   // Named after the settings it was asked with: one changed while it is drawn does not rename it.
   const fileName = defaultFileName();
+  announce('Génération de la carte en cours.');
 
   try {
     const map = await engine.generate(
@@ -1446,9 +1479,13 @@ async function generate() {
   } catch (error) {
     showError(error.message);
   } finally {
+    const waiting = [cancelButton, document.body].includes(document.activeElement);
     generateButton.disabled = false;
     cancelButton.hidden = true;
     progressLine.hidden = true;
+    // The map, once made, is what to do next: the download, or « Modifier les réglages » in the application,
+    // which has already saved the file. After a failure or a cancel, the button to try again.
+    if (waiting) (result.hidden ? generateButton : result.querySelector('a, button')).focus();
   }
 }
 
@@ -1547,6 +1584,7 @@ function showMap(map, name, seconds) {
 
   result.replaceChildren(...(map.blob ? [] : [saved]), actions, details);
   result.hidden = false;
+  announce(`Carte générée. ${map.blob ? `${actions.firstChild.textContent}. ` : `${saved.textContent}. `}${details.textContent}`);
 }
 
 function resultButton(label, action) {
@@ -1583,6 +1621,8 @@ function cancel() {
   cancelButton.hidden = true;
   progressLine.hidden = true;
   generateButton.disabled = false;
+  generateButton.focus();
+  announce('Génération annulée.');
 }
 
 /** Shows a failure where the action that caused it sits, rather than at the bottom of the page. */
@@ -1590,6 +1630,53 @@ function showError(message, line = errorLine) {
   clearErrors();
   line.textContent = message;
   line.hidden = false;
+  announce(message, { urgent: true });
+}
+
+/**
+ * Says a message to a screen reader, as it appears on the page: the errors at once, the rest once what is being
+ * read is finished. The region is emptied first, so that the same message twice is said twice. A dialog open
+ * makes the rest of the page inert, its regions included: a message shown in it is said from a region of its own.
+ */
+function announce(message, { urgent = false } = {}) {
+  const dialog = document.querySelector('dialog[open]');
+  let region = urgent ? alertRegion : statusRegion;
+  if (dialog) {
+    region = dialog.querySelector(`.announce-${urgent ? 'alert' : 'status'}`);
+    if (!region) {
+      region = document.createElement('p');
+      region.className = `visually-hidden announce-${urgent ? 'alert' : 'status'}`;
+      region.setAttribute('role', urgent ? 'alert' : 'status');
+      dialog.append(region);
+    }
+  }
+  region.textContent = '';
+  // Filled in a later task than the emptying: in the same one, a screen reader would hear no change.
+  setTimeout(() => (region.textContent = message), 100);
+}
+
+/**
+ * Marks a button busy while its action runs, or no longer. It stays focusable: a disabled button lets go of the
+ * focus, which falls back on the page — in a dialog too — and the next Tab starts again from its top (RGAA 12.8).
+ * `aria-disabled` says it is unavailable all the same, and `isBusy` lets its handler ignore a second press.
+ */
+function setBusy(button, busy) {
+  if (busy) button.setAttribute('aria-disabled', 'true');
+  else button.removeAttribute('aria-disabled');
+}
+
+function isBusy(button) {
+  return button.getAttribute('aria-disabled') === 'true';
+}
+
+/**
+ * Where the focus goes once an item of a list is removed, with the button that had it: to the same button of the
+ * item that took its place, else of the one before, else to `fallback` when the list is empty.
+ */
+function focusAfterRemoval(list, position, fallback) {
+  const items = list.children;
+  const item = items[Math.min(position, items.length - 1)];
+  (item?.querySelector('button') ?? fallback).focus();
 }
 
 function clearErrors() {
