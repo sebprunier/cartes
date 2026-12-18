@@ -27,7 +27,8 @@ function render() {
 
   const groups = [...new Set(SERVICES.map(({ group }) => group))];
   const tables = groups.map((group) => {
-    const title = document.createElement('h3');
+    // Right under the title of the page: the level below it, and not two.
+    const title = document.createElement('h2');
     title.textContent = group;
     const table = document.createElement('table');
     // The state comes right after the name: on a phone, where the table scrolls, it is what shows first.

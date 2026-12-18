@@ -329,8 +329,36 @@ function footer({ root = '', version, date }) {
     </footer>`;
 }
 
-// Copies a code block on a click: the only script of the site, which reads fine without it.
+// The only script of the site, which reads fine without it: it copies a code block on a click, and lets the keyboard
+// reach a code block or a table wider than the page — it scrolls, which the arrows do once it has the focus (RGAA
+// 7.3). Each is then a region, named after the title above it, and numbered when two share one. The tables of the
+// status page are drawn by its own script, later: what is added to the page is looked at again.
 const COPY_SCRIPT = `<script>
+      const scrollable = () => {
+        const names = new Map();
+        for (const block of document.querySelectorAll('.code pre, .table')) {
+          if (block.scrollWidth <= block.clientWidth) {
+            for (const name of ['tabindex', 'role', 'aria-label']) block.removeAttribute(name);
+            continue;
+          }
+          let title = block.closest('.code') ?? block;
+          do title = title.previousElementSibling; while (title && !/^H[1-4]$/.test(title.tagName));
+          const what = block.tagName === 'PRE' ? 'Bloc de code' : 'Tableau';
+          // The title without the « # » of its anchor.
+          const heading = title && [...title.childNodes].filter((node) => !node.classList?.contains('anchor')).map((node) => node.textContent).join('').trim();
+          const base = \`\${what}\${heading ? \` : \${heading}\` : ''}\`;
+          const count = (names.get(base) ?? 0) + 1;
+          names.set(base, count);
+          block.tabIndex = 0;
+          block.setAttribute('role', 'region');
+          block.setAttribute('aria-label', \`\${base}\${count > 1 ? \` (\${count})\` : ''}, qui défile\`);
+        }
+      };
+      let pending;
+      const later = () => (pending ??= requestAnimationFrame(() => ((pending = undefined), scrollable())));
+      scrollable();
+      addEventListener('resize', later);
+      new MutationObserver(later).observe(document.querySelector('main') ?? document.body, { childList: true, subtree: true });
       for (const button of document.querySelectorAll('.code .copy')) {
         button.addEventListener('click', async () => {
           await navigator.clipboard.writeText(button.nextElementSibling.textContent);
@@ -453,6 +481,7 @@ function homeTemplate({ page, rendered, version, date }) {
   <body class="home">
     <a class="skip" href="#contenu">Aller au contenu</a>
     ${topbar({ current: 'home', page, version })}
+    <main id="contenu" class="home-main">
     <section class="hero">
       <div class="hero-inner">
         <div class="hero-text">
@@ -466,8 +495,9 @@ function homeTemplate({ page, rendered, version, date }) {
         <div class="hero-image">${illustration}</div>
       </div>
     </section>
-    <main id="contenu" class="home-content">
+    <div class="home-content">
       ${html}
+    </div>
     </main>
     ${footer({ version, date })}
   </body>
@@ -488,8 +518,9 @@ function notFoundTemplate({ version, date }) {
     <meta name="robots" content="noindex" />
   </head>
   <body>
+    <a class="skip" href="#contenu">Aller au contenu</a>
     ${topbar({ root: SITE_URL, version })}
-    <main class="not-found">
+    <main id="contenu" class="not-found">
       <p class="eyebrow">Erreur 404</p>
       <h1>Cette page n’existe pas, ou plus</h1>
       <p>Elle a peut-être déménagé lors d’une refonte du site. Repartez de l’accueil, ou allez directement à ce que vous cherchiez :</p>

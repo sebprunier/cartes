@@ -686,6 +686,33 @@ figcaption {
   margin-top: 0.8rem;
 }
 
+/* La transcription de la vidéo, repliée sous elle. */
+.transcription {
+  margin-top: 0.6rem;
+  font-size: 0.92rem;
+}
+
+.transcription summary {
+  cursor: pointer;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.transcription ol {
+  padding-left: 1.2rem;
+}
+
+.transcription li + li {
+  margin-top: 0.5rem;
+}
+
+/* L'ouverture et le contenu de l'accueil, dans le même <main>, que le lien « Aller au contenu » atteint. */
+.home-main {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
 .home-content {
   flex: 1 0 auto;
   width: 100%;
