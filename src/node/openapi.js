@@ -2,6 +2,7 @@
 // it can ask for, and what it gets back. The paths and the fields are given by their French name; their
 // English aliases are listed in the text.
 
+import { DEFAULT_POINT_SIZE, POINT_SIZES } from '../core/layers.js';
 import { MAP_LAYER_THEMES } from '../core/maplayers.js';
 import {
   CUSTOM_LAYER_FIELDS,
@@ -79,6 +80,12 @@ const MAP_REQUEST = fieldsObject(REQUEST_FIELDS, {
           fichier: { type: 'string', description: "Nom du fichier : son extension en dit le format.", examples: ['points.geojson'] },
           titre: { type: 'string', description: 'Nom du jeu de données, pour la légende et la mention des sources.' },
           contenu: { type: 'string', description: 'Contenu du fichier, en texte.' },
+          taille: {
+            type: 'string',
+            enum: Object.keys(POINT_SIZES),
+            default: DEFAULT_POINT_SIZE,
+            description: 'Taille des points et de leurs noms : normale, le double ou le triple.',
+          },
         },
       }),
     },

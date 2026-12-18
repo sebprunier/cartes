@@ -64,9 +64,16 @@ const LEGEND_IMAGE_SHARE = { width: 0.3, height: 0.35 };
  */
 export function legendBoxLayout({ entries, titleWidth, labelWidths, layout, extent }) {
   const { fontSize, padding, symbolSize, lineHeight } = layout;
+  // The symbols share a column, as wide as the biggest point, so that the labels stay aligned.
+  const symbolWidth = Math.max(
+    symbolSize,
+    ...entries.map((entry) => (entry.shape === 'point' ? 2 * legendPoint(entry, symbolSize).radius : 0)),
+  );
   const rows = entries.map((entry, index) => {
     if (!entry.image) {
-      return { entry, height: lineHeight, width: symbolSize + padding + labelWidths[index] };
+      const point = entry.shape === 'point' ? legendPoint(entry, symbolSize) : undefined;
+      const height = point ? Math.max(lineHeight, Math.ceil(2 * point.radius + padding)) : lineHeight;
+      return { entry, height, width: symbolWidth + padding + labelWidths[index] };
     }
     const scale = legendImageScale(entry, fontSize, extent);
     return { entry, scale, height: entry.height * scale + padding, width: entry.width * scale };
@@ -75,9 +82,20 @@ export function legendBoxLayout({ entries, titleWidth, labelWidths, layout, exte
   const contentWidth = Math.max(titleWidth, ...rows.map(({ width }) => width));
   return {
     rows,
+    symbolWidth,
     boxWidth: contentWidth + 2 * padding,
     boxHeight: 2 * padding + lineHeight + rows.reduce((total, { height }) => total + height, 0),
   };
+}
+
+/**
+ * The circle of a point in the legend: the symbol of the legend, unless the points of its layer are bigger on the
+ * map, as when a larger size is chosen for them; it is then drawn as they are, so that the legend reads like the map.
+ */
+export function legendPoint({ radius = 0 }, size) {
+  const own = size / 2.4;
+  if (radius <= own) return { radius: own, strokeWidth: Math.max(1, Math.round(size / 8)) };
+  return { radius, strokeWidth: Math.max(1, Math.round(radius / 3)) };
 }
 
 function legendImageScale({ width, height }, fontSize, extent) {

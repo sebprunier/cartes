@@ -34,6 +34,28 @@ export const GEOCODING_STATUS = { found: 'trouvée', check: 'à vérifier', miss
 
 export class LayerError extends Error {}
 
+// Sizes the points of a layer and their labels can be drawn at, as a factor of the size they have by default,
+// which follows the size of the image. On a map printed on A4, computed from zoom 15 for Colombiers and
+// Châtellerault: a point of 1.5 mm and a label of 3.5 pt by default, 3 mm and 7 pt for `grande`, 4.4 mm and 10 pt
+// for `tres-grande`; a smaller image, held up by the minimums, prints them larger. A factor of 4 made the points of
+// a dense layer cover each other, and kept 34 labels out of 81 on a layer of Châtellerault, against 47 for 3.
+export const POINT_SIZES = {
+  normale: { label: 'Normale', factor: 1 },
+  grande: { label: 'Grande', factor: 2 },
+  'tres-grande': { label: 'Très grande', factor: 3 },
+};
+export const DEFAULT_POINT_SIZE = 'normale';
+
+/** A size of points, by its name, or an error that lists the names. */
+export function pointSize(name) {
+  if (!Object.hasOwn(POINT_SIZES, name)) {
+    throw new LayerError(
+      `Taille de points inconnue : ${name}. Tailles possibles : ${Object.keys(POINT_SIZES).join(', ')}.`,
+    );
+  }
+  return { name, ...POINT_SIZES[name] };
+}
+
 /** A CSV file of addresses without coordinates: it can be drawn once geocoded. */
 export class GeocodingNeeded extends LayerError {}
 
@@ -45,8 +67,9 @@ export class GeocodingNeeded extends LayerError {}
  */
 export function readLayer(
   text,
-  { fileName, name, color, index = 0, categoryProperty, colorProperty, unverified = false } = {},
+  { fileName, name, color, index = 0, categoryProperty, colorProperty, pointSize: size, unverified = false } = {},
 ) {
+  const sized = pointSize(size ?? DEFAULT_POINT_SIZE).name;
   const { features, geocodedOn, technical = [] } = /\.csv$/i.test(fileName)
     ? readCsv(text, { unverified })
     : { features: readGeoJson(text) };
@@ -63,6 +86,7 @@ export function readLayer(
     properties,
     categoryProperty: choose(categoryProperty, properties, CATEGORY_KEYS, 'de catégorie'),
     colorProperty: choose(colorProperty, properties, COLOR_KEYS, 'de couleur'),
+    pointSize: sized,
     geocodedOn,
   };
   return applyProperties(layer, index);
@@ -390,14 +414,14 @@ export function layersSource(layers) {
  */
 export function legendEntries(layers, extent, extra = []) {
   return layers.flatMap((layer) => {
-    const drawn = layerShapes(layer, extent).features;
+    const { features: drawn, radius } = layerShapes(layer, extent);
     if (drawn.length === 0) return [];
-    if ((layer.categories ?? []).length === 0) {
-      return [{ label: layer.name, color: layer.color, shape: dominantShape(drawn) }];
-    }
+    // A point keeps the size of the points of its layer, which the legend draws as big when they are bigger.
+    const entry = (label, color, shape) => ({ label, color, shape, ...(shape === 'point' && { radius }) });
+    if ((layer.categories ?? []).length === 0) return [entry(layer.name, layer.color, dominantShape(drawn))];
     return layer.categories.flatMap(({ name, color }) => {
       const features = drawn.filter((feature) => feature.category === name);
-      return features.length === 0 ? [] : [{ label: name, color, shape: dominantShape(features) }];
+      return features.length === 0 ? [] : [entry(name, color, dominantShape(features))];
     });
   }).concat(extra);
 }
@@ -424,11 +448,7 @@ function dominantShape(features) {
  */
 export function layersShapes(layers, extent) {
   const shapes = layers.map((layer) => layerShapes(layer, extent));
-  placeLabels(
-    shapes.flatMap(({ points }) => points),
-    extent,
-    labelFontSize(extent),
-  );
+  placeLabels(shapes.flatMap(({ points }) => points), extent);
   return shapes;
 }
 
@@ -440,8 +460,9 @@ export function layersShapes(layers, extent) {
 export function layerShapes(layer, extent) {
   const scale = Math.max(extent.width, extent.height);
   const strokeWidth = Math.max(2, Math.round(scale / 1200));
-  const radius = Math.max(4, Math.round(scale / 400));
-  const fontSize = labelFontSize(extent);
+  const factor = pointSizeFactor(layer.pointSize);
+  const radius = pointRadius(extent, factor);
+  const fontSize = labelFontSize(extent, factor);
   const points = [];
   const paths = [];
   const drawn = [];
@@ -457,14 +478,15 @@ export function layerShapes(layer, extent) {
     if (feature.shape === 'point') {
       const [x, y] = pixel(feature.position, extent);
       if (!inside(x, y, extent, radius)) continue;
-      const pointRadius = radius * sizeFactor(feature.style.size);
+      const featureRadius = radius * sizeFactor(feature.style.size);
       points.push({
         x,
         y,
-        radius: pointRadius,
+        radius: featureRadius,
         color,
         label: feature.label,
-        box: box(x - pointRadius, y - pointRadius, 2 * pointRadius, 2 * pointRadius),
+        fontSize,
+        box: box(x - featureRadius, y - featureRadius, 2 * featureRadius, 2 * featureRadius),
       });
       drawn.push(feature);
       continue;
@@ -484,9 +506,17 @@ export function layerShapes(layer, extent) {
   return { points, paths, features: drawn, radius, strokeWidth, fontSize };
 }
 
-/** Size of the labels, which follows the size of the image, as the symbols and the attribution do. */
-export function labelFontSize(extent) {
-  return Math.max(11, Math.round(Math.max(4, Math.round(Math.max(extent.width, extent.height) / 400)) * 1.6));
+/**
+ * Radius of a point, which follows the size of the image, with a minimum for the small ones; the size chosen
+ * multiplies it, minimum included, so that a level enlarges the points of a small map as much as those of a big one.
+ */
+export function pointRadius(extent, factor = 1) {
+  return Math.round(factor * Math.max(4, Math.max(extent.width, extent.height) / 400));
+}
+
+/** Size of the labels, which follows the size of the points, as the symbols and the attribution do. */
+export function labelFontSize(extent, factor = 1) {
+  return Math.max(11, Math.round(pointRadius(extent, factor) * 1.6));
 }
 
 /**
@@ -494,13 +524,15 @@ export function labelFontSize(extent) {
  * that would overlap another label or symbol: two labels written on top of each other are unreadable, while
  * a point without its label stays understandable thanks to the legend.
  */
-function placeLabels(points, extent, fontSize) {
-  const gap = Math.max(2, Math.round(fontSize / 5));
+function placeLabels(points, extent) {
   // The symbols are obstacles from the start: a label never covers a point.
   const taken = points.map(({ x, y, radius }) => box(x - radius, y - radius, 2 * radius, 2 * radius));
 
   for (const point of points) {
     if (!point.label) continue;
+    // Each layer has the size of its own points, and its labels follow it.
+    const { fontSize } = point;
+    const gap = Math.max(2, Math.round(fontSize / 5));
     const width = textWidth(point.label, fontSize);
     const placement = placements(point, width, fontSize, gap).find(
       (candidate) => within(candidate.box, extent) && !taken.some((other) => boxesOverlap(candidate.box, other)),
@@ -566,6 +598,11 @@ function pixel([lon, lat], extent) {
 /** Whether a point is in the image, with a margin to keep what is drawn across the border. */
 function inside(x, y, extent, margin) {
   return x >= -margin && y >= -margin && x <= extent.width + margin && y <= extent.height + margin;
+}
+
+/** Factor of the size chosen for the points of a layer, and their labels. */
+function pointSizeFactor(name = DEFAULT_POINT_SIZE) {
+  return pointSize(name).factor;
 }
 
 function sizeFactor(size) {

@@ -8,6 +8,7 @@ import {
   applyProperties,
   decodeText,
   LARGE_LAYER_FEATURES,
+  labelFontSize,
   layerShapes,
   layerWarning,
   layersShapes,
@@ -275,8 +276,15 @@ describe('legendEntries', () => {
   it('gives one entry per layer, with the shape of most of its features', () => {
     const layer = read(points, 'points-de-collecte.geojson');
     assert.deepEqual(legendEntries([layer], extent), [
-      { label: 'Points de collecte', color: layer.color, shape: 'point' },
+      { label: 'Points de collecte', color: layer.color, shape: 'point', radius: 4 },
     ]);
+  });
+
+  it('gives a point the radius of the points of its layer, for the legend to draw it as big', () => {
+    const layer = readLayer(points, { fileName: 'points-de-collecte.geojson', pointSize: 'tres-grande' });
+    const [entry] = legendEntries([layer], extent);
+    assert.equal(entry.radius, layerShapes(layer, extent).radius);
+    assert.equal(entry.radius, 12);
   });
 
   it('gives one entry per category visible on the map, with its color and its shape', () => {
@@ -291,7 +299,7 @@ describe('legendEntries', () => {
       ]),
     );
     assert.deepEqual(legendEntries([layer], extent), [
-      { label: 'Verre', color: layer.categories[0].color, shape: 'point' },
+      { label: 'Verre', color: layer.categories[0].color, shape: 'point', radius: 4 },
       { label: 'Zone', color: layer.categories[2].color, shape: 'polygon' },
     ]);
   });
@@ -424,4 +432,66 @@ describe('layerShapes', () => {
     assert.ok(large.radius > small.radius);
     assert.ok(large.strokeWidth > small.strokeWidth);
   });
+});
+
+describe('point sizes', () => {
+  const points = (pointSize, coordinates = [0.43, 46.78]) =>
+    readLayer(geoJson([feature({ type: 'Point', coordinates }, { nom: 'Mairie' })]), {
+      fileName: 'points.geojson',
+      pointSize,
+    });
+
+  it('draws the points and their labels at their usual size unless asked otherwise', () => {
+    assert.equal(points().pointSize, 'normale');
+    // The sizes measured before the setting existed: a small map is held up by the minimums.
+    assert.deepEqual(pick(layerShapes(points(), extent)), { radius: 4, fontSize: 11 });
+    assert.deepEqual(pick(layerShapes(points(), extentFromBbox(COLOMBIERS_BBOX, 16, 0.03))), { radius: 13, fontSize: 21 });
+    // The labels of the zones of a PLU keep the usual size, whatever the size of the points.
+    assert.equal(labelFontSize(extent), 11);
+  });
+
+  it('doubles or triples the points, and enlarges their labels, on a small map as on a big one', () => {
+    for (const zoom of [14, 16]) {
+      const at = extentFromBbox(COLOMBIERS_BBOX, zoom, 0.03);
+      const [normal, large, larger] = ['normale', 'grande', 'tres-grande'].map((size) => layerShapes(points(size), at));
+      assert.ok(Math.abs(large.radius - 2 * normal.radius) <= 1, `zoom ${zoom} : ${large.radius}`);
+      assert.ok(Math.abs(larger.radius - 3 * normal.radius) <= 1, `zoom ${zoom} : ${larger.radius}`);
+      assert.ok(normal.fontSize < large.fontSize && large.fontSize < larger.fontSize, `zoom ${zoom}`);
+      assert.equal(larger.points[0].radius, larger.radius);
+    }
+  });
+
+  it('keeps the size of marker-size written in the file, in proportion to the size chosen', () => {
+    const large = readLayer(geoJson([feature({ type: 'Point', coordinates: [0.43, 46.78] }, { 'marker-size': 'large' })]), {
+      fileName: 'points.geojson',
+      pointSize: 'grande',
+    });
+    const { points: drawn, radius } = layerShapes(large, extent);
+    assert.equal(drawn[0].radius, radius * 1.5);
+  });
+
+  it('writes the labels of each layer at the size of its own points', () => {
+    const [normal, larger] = layersShapes([points('normale'), points('tres-grande', [0.44, 46.78])], extent);
+    assert.equal(normal.points[0].fontSize, normal.fontSize);
+    assert.equal(larger.points[0].fontSize, larger.fontSize);
+    assert.ok(larger.fontSize > normal.fontSize);
+    assert.ok(normal.points[0].label && larger.points[0].label);
+  });
+
+  it('keeps the size when the properties of the layer are chosen again', () => {
+    assert.equal(applyProperties({ ...points('grande'), categoryProperty: 'nom' }).pointSize, 'grande');
+  });
+
+  it('refuses a size it does not know, and names those it knows', () => {
+    assert.throws(
+      () => points('énorme'),
+      (error) =>
+        error instanceof LayerError &&
+        error.message === 'Taille de points inconnue : énorme. Tailles possibles : normale, grande, tres-grande.',
+    );
+    // A name every object inherits is no size either.
+    assert.throws(() => points('constructor'), LayerError);
+  });
+
+  const pick = ({ radius, fontSize }) => ({ radius, fontSize });
 });

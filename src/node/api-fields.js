@@ -34,7 +34,7 @@ export const CUSTOM_LAYER_FIELDS = {
 };
 
 // A file of data added to the map.
-export const DATA_FIELDS = { fichier: 'fileName', titre: 'title', contenu: 'content' };
+export const DATA_FIELDS = { fichier: 'fileName', titre: 'title', contenu: 'content', taille: 'size' };
 
 /** The English aliases of a map of fields that differ from the French name, for the descriptions. */
 export function englishAliases(fields) {

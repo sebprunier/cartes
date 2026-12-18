@@ -77,6 +77,14 @@ describe('cartes', () => {
           new RegExp(`pas de coordonnées[\\s\\S]*Pour le géocoder : cartes geocoder ${file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} --commune 86081`),
         ),
       ));
+
+    it('refuses a size of points it does not know, before calling the network', () =>
+      withFile('nom;latitude;longitude\nMairie;46.78;0.43\n', (file) =>
+        failsWith(
+          run('generer', '86081', '--donnees', file, '--donnees-taille', 'enorme'),
+          /lieux\.csv : Taille de points inconnue : enorme\. Tailles possibles : normale, grande, tres-grande\./,
+        ),
+      ));
   });
 
   describe('serveur', () => {

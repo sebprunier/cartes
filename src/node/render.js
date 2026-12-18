@@ -17,6 +17,7 @@ import {
   boxesOverlap,
   legendBoxLayout,
   legendLayout,
+  legendPoint,
   mergeBoxes,
   outlineStrokeWidth,
 } from '../core/overlays.js';
@@ -285,7 +286,7 @@ export async function legendOverlay(layers, extent, extra = []) {
   const { fontSize, padding, symbolSize, lineHeight } = layout;
   const title = await textImage(legendTitle(layers, extra), fontSize, undefined, { bold: true });
   const labels = await Promise.all(entries.map((entry) => (entry.image ? undefined : textImage(entry.label, fontSize))));
-  const { rows, boxWidth, boxHeight } = legendBoxLayout({
+  const { rows, symbolWidth, boxWidth, boxHeight } = legendBoxLayout({
     entries,
     titleWidth: title.info.width,
     labelWidths: labels.map((label) => label?.info.width ?? 0),
@@ -310,8 +311,8 @@ export async function legendOverlay(layers, extent, extra = []) {
       );
     } else {
       const middle = top + height / 2;
-      elements.push(legendSymbol(entry, x + padding, middle, symbolSize));
-      elements.push(image(labels[index], x + 2 * padding + symbolSize, middle));
+      elements.push(legendSymbol(entry, x + padding, middle, symbolSize, symbolWidth));
+      elements.push(image(labels[index], x + 2 * padding + symbolWidth, middle));
     }
     top += height;
   });
@@ -326,12 +327,16 @@ function image({ data, info }, x, middle) {
   );
 }
 
-function legendSymbol({ shape, color: written }, x, middle, size) {
+/** The symbol of a legend line, centred in the column of the symbols, `width` wide. */
+function legendSymbol(entry, left, middle, size, width) {
+  const { shape, color: written } = entry;
   const color = escapeXml(written);
   const stroke = Math.max(2, Math.round(size / 5));
   if (shape === 'point') {
-    return `<circle cx="${x + size / 2}" cy="${middle}" r="${size / 2.4}" fill="${color}" stroke="#ffffff" stroke-width="${Math.max(1, Math.round(size / 8))}"/>`;
+    const { radius, strokeWidth } = legendPoint(entry, size);
+    return `<circle cx="${left + width / 2}" cy="${middle}" r="${radius}" fill="${color}" stroke="#ffffff" stroke-width="${strokeWidth}"/>`;
   }
+  const x = left + (width - size) / 2;
   if (shape === 'line') {
     return `<path d="M${x},${middle}L${x + size},${middle}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"/>`;
   }

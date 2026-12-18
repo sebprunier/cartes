@@ -9,6 +9,7 @@ import {
   boundaryPath,
   legendBoxLayout,
   legendLayout,
+  legendPoint,
   outlineStrokeWidth,
 } from './core/overlays.js';
 import { grayscaleRgba } from './core/image.js';
@@ -246,7 +247,7 @@ export function drawLegend(context, layers, extent, extra = []) {
   const titleWidth = context.measureText(title).width;
   context.font = `${fontSize}px sans-serif`;
   const labelWidths = entries.map((entry) => (entry.image ? 0 : context.measureText(entry.label).width));
-  const { rows, boxWidth, boxHeight } = legendBoxLayout({ entries, titleWidth, labelWidths, layout, extent });
+  const { rows, symbolWidth, boxWidth, boxHeight } = legendBoxLayout({ entries, titleWidth, labelWidths, layout, extent });
 
   const x = padding;
   const y = extent.height - boxHeight - padding;
@@ -264,28 +265,32 @@ export function drawLegend(context, layers, extent, extra = []) {
       context.drawImage(entry.image, x + padding, top, entry.width * scale, entry.height * scale);
     } else {
       const middle = top + height / 2;
-      drawLegendSymbol(context, entry, x + padding, middle, symbolSize);
+      drawLegendSymbol(context, entry, x + padding, middle, symbolSize, symbolWidth);
       context.fillStyle = ATTRIBUTION_COLOR;
-      context.fillText(entry.label, x + 2 * padding + symbolSize, middle);
+      context.fillText(entry.label, x + 2 * padding + symbolWidth, middle);
     }
     top += height;
   });
   context.restore();
 }
 
-function drawLegendSymbol(context, { shape, color }, x, middle, size) {
+/** The symbol of a legend line, centred in the column of the symbols, `width` wide. */
+function drawLegendSymbol(context, entry, left, middle, size, width) {
+  const { shape, color } = entry;
   context.fillStyle = color;
   context.strokeStyle = color;
   context.lineWidth = Math.max(2, Math.round(size / 5));
   if (shape === 'point') {
+    const { radius, strokeWidth } = legendPoint(entry, size);
     context.beginPath();
-    context.arc(x + size / 2, middle, size / 2.4, 0, 2 * Math.PI);
+    context.arc(left + width / 2, middle, radius, 0, 2 * Math.PI);
     context.fill();
     context.strokeStyle = '#ffffff';
-    context.lineWidth = Math.max(1, Math.round(size / 8));
+    context.lineWidth = strokeWidth;
     context.stroke();
     return;
   }
+  const x = left + (width - size) / 2;
   if (shape === 'line') {
     context.beginPath();
     context.moveTo(x, middle);

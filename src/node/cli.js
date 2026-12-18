@@ -297,6 +297,7 @@ async function generate(input, options) {
         index,
         categoryProperty: options['data-category'],
         colorProperty: options['data-color'],
+        pointSize: options['data-size'][index],
         unverified: options['data-unverified'],
       });
     } catch (error) {

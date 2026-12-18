@@ -46,6 +46,9 @@ Options de « generer » :
       --donnees-couleur <propriete>
                             propriété qui porte la couleur des objets ; par défaut : couleur, color
                             (les styles écrits dans le fichier sont toujours respectés)
+      --donnees-taille <taille>
+                            taille des points et de leurs noms : normale (par défaut), grande (le double) ou
+                            tres-grande (le triple) ; répétable, dans l'ordre des fichiers
   -o, --sortie <fichier>    fichier de sortie, défaut :
                             sorties/<code INSEE>-<commune>-<fond>[-<couches>]-z<zoom>[-gris][-<hors commune>].<format>
       --format <format>     png, jpg ou tif ; défaut : jpg pour les photographies aériennes (ortho-ign), png sinon
@@ -104,7 +107,7 @@ introuvable, service en panne.
 
 Les commandes et options existent aussi en anglais : search, basemaps, maplayers, generate, geocode, serve, status,
 --department, --basemap, --maplayers, --maplayers-opacity, --custom-layer, --custom-layer-layer, --custom-layer-name,
---custom-layer-source, --custom-layer-opacity, --data, --data-title, --data-category, --data-color,
+--custom-layer-source, --custom-layer-opacity, --data, --data-title, --data-category, --data-color, --data-size,
 --data-unverified, --municipality, --output, --margin, --grayscale, --outside, --no-outline, --no-legend, --estimate,
 --max-tiles, --concurrency, --host, --help.`;
 
@@ -138,6 +141,7 @@ export const OPTIONS = {
   'data-title': { type: 'string', french: 'donnees-titre', multiple: true, default: [] },
   'data-category': { type: 'string', french: 'donnees-categorie' },
   'data-color': { type: 'string', french: 'donnees-couleur' },
+  'data-size': { type: 'string', french: 'donnees-taille', multiple: true, default: [] },
   output: { type: 'string', short: 'o', french: 'sortie' },
   format: { type: 'string' },
   margin: { type: 'string', french: 'marge', default: '0.03' },

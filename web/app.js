@@ -15,6 +15,7 @@ import {
   GEOCODING_STATUS,
   GeocodingNeeded,
   LayerError,
+  POINT_SIZES,
   applyProperties,
   decodeText,
   layerWarning,
@@ -1056,6 +1057,7 @@ function drawUnverified(index, unverified) {
     index,
     categoryProperty: layer.categoryProperty,
     colorProperty: layer.colorProperty,
+    pointSize: layer.pointSize,
     unverified,
   });
   layers[index] = { ...read, defaultName: layer.defaultName, geocoding: { ...geocoding, unverified } };
@@ -1323,17 +1325,21 @@ function layerItem(layer, index) {
   header.append(symbol, name, count, remove);
   item.append(header);
 
-  if (layer.properties.length > 0) {
+  const hasPoints = layer.features.some((feature) => feature.shape === 'point');
+  if (layer.properties.length > 0 || hasPoints) {
     const choices = document.createElement('p');
     choices.className = 'layer-choices';
-    choices.append(
-      propertyChoice('Légende', layer.categoryProperty, '— le fichier —', layer.properties, (property) =>
-        update(index, { categoryProperty: property }),
-      ),
-      propertyChoice('Couleurs', layer.colorProperty, '— automatiques —', layer.properties, (property) =>
-        update(index, { colorProperty: property }),
-      ),
-    );
+    if (layer.properties.length > 0) {
+      choices.append(
+        propertyChoice('Légende', layer.categoryProperty, '— le fichier —', layer.properties, (property) =>
+          update(index, { categoryProperty: property }),
+        ),
+        propertyChoice('Couleurs', layer.colorProperty, '— automatiques —', layer.properties, (property) =>
+          update(index, { colorProperty: property }),
+        ),
+      );
+    }
+    if (hasPoints) choices.append(sizeChoice(layer));
     item.append(choices);
   }
 
@@ -1373,6 +1379,23 @@ function propertyChoice(label, selected, noneLabel, properties, onChange) {
   select.value = selected ?? '';
   select.addEventListener('change', () => onChange(select.value || undefined));
   wrapper.append(`${label} : `, select);
+  return wrapper;
+}
+
+/**
+ * A drop-down choosing the size of the points of a layer and of their labels. Nothing else of the layer changes,
+ * so the list is not drawn again, and the focus stays on the drop-down.
+ */
+function sizeChoice(layer) {
+  const wrapper = document.createElement('label');
+  const select = document.createElement('select');
+  select.append(...Object.entries(POINT_SIZES).map(([name, { label }]) => new Option(label, name)));
+  select.value = layer.pointSize;
+  select.addEventListener('change', () => {
+    layer.pointSize = select.value;
+    clearPreview();
+  });
+  wrapper.append('Taille des points : ', select);
   return wrapper;
 }
 

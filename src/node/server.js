@@ -531,7 +531,7 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
   }
 
   const layers = listField(fields.data, 'donnees').map((entry, index) => {
-    const { fileName, title, content } = normalizeFields(entry, DATA_FIELDS, 'un fichier de données');
+    const { fileName, title, content, size } = normalizeFields(entry, DATA_FIELDS, 'un fichier de données');
     if (typeof fileName !== 'string' || typeof content !== 'string') {
       throw new ApiError(400, 'Chaque fichier de données porte son nom (fichier) et son contenu en texte (contenu).');
     }
@@ -542,6 +542,7 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
         index,
         categoryProperty: fields.dataCategory,
         colorProperty: fields.dataColor,
+        pointSize: size,
       });
     } catch (error) {
       throw error instanceof LayerError ? new ApiError(400, `${fileName} : ${error.message}`) : error;

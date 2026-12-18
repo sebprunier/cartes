@@ -197,7 +197,7 @@ describe('API', () => {
       customLayers: [
         { url: 'https://exemple.fr/wms', layer: 'CAVITE_LOCALISEE', name: 'Cavités', attribution: '© BRGM' },
       ],
-      data: [{ fileName: 'points.geojson', title: 'Points', content: JSON.stringify(POINTS) }],
+      data: [{ fileName: 'points.geojson', title: 'Points', content: JSON.stringify(POINTS), size: 'grande' }],
     });
     assert.equal(accepted.response.status, 200, JSON.stringify(accepted.body));
     const unknownLayer = await call('POST', '/estimations', {
@@ -350,6 +350,19 @@ describe('API', () => {
     assert.match(file.response.headers.get('content-disposition'), /filename="86081-colombiers-plan-ign-z13\.png"/);
     const { width, height } = await sharp(Buffer.from(file.body)).metadata();
     assert.deepEqual([width, height], [map.largeur, map.hauteur]);
+  });
+
+  it('refuses a size of points it does not know, and names those it knows', async (t) => {
+    const { call } = await startApi(t);
+    const points = { fichier: 'points.geojson', contenu: JSON.stringify(POINTS) };
+    const accepted = await call('POST', '/estimations', { commune: '86081', donnees: [{ ...points, taille: 'tres-grande' }] });
+    assert.equal(accepted.response.status, 200, JSON.stringify(accepted.body));
+    const refused = await call('POST', '/estimations', { commune: '86081', donnees: [{ ...points, taille: 'énorme' }] });
+    assert.equal(refused.response.status, 400);
+    assert.equal(
+      refused.body.erreur,
+      'points.geojson : Taille de points inconnue : énorme. Tailles possibles : normale, grande, tres-grande.',
+    );
   });
 
   it('erases what is outside the municipality when asked to, under either name, and refuses a mode it does not know', async (t) => {

@@ -48,6 +48,9 @@ cartes generer 86081 -z 16 --couches cadastre --couches argiles
 # Avec ses propres données, et un nom de légende choisi
 cartes generer 86081 --donnees points.geojson --donnees-titre "Points d'apport volontaire"
 
+# Des points et des noms trois fois plus grands, pour une affiche en A4
+cartes generer 86081 -z 14 --donnees points.geojson --donnees-taille tres-grande
+
 # Avec une couche qui n'est pas au catalogue, par l'adresse de ses tuiles
 cartes generer 86081 --couche-perso "https://exemple.fr/tuiles/{z}/{x}/{y}.pbf" \
   --couche-perso-nom "Zones humides" --couche-perso-source "© Syndicat de bassin"
@@ -91,6 +94,7 @@ La carte cite alors la Base Adresse Nationale, d'où viennent les positions, dan
 
 - Les cartes sont écrites dans `sorties/`, sous le nom `<code INSEE>-<commune>-<fond>[-<couche>…]-z<zoom>[-gris][-decoupe|-estompe|-efface].<format>` : `86081-colombiers-plan-ign-cadastre-z16.png`, par exemple. La fin du nom dit ce qui est fait hors de la commune, quand tout n'est pas gardé.
 - `--hors-commune` (`--outside`) vaut `garder`, `decouper`, `estomper` ou `effacer` : ce que [la prise en main](prise-en-main.md#ce-qui-est-hors-de-la-commune) décrit pour le réglage « Hors de la commune ». La page web et l'API nomment les cartes de la même façon.
+- `--donnees-taille` (`--data-size`) vaut `normale`, `grande` ou `tres-grande` : la taille des points et de leurs noms, que [Ajouter des données](donnees.md#etiquettes-categories-et-couleurs) détaille. Comme `--donnees-titre`, elle se répète, une fois par fichier, dans leur ordre.
 - Toute commande se termine avec le code 0 si elle a réussi, 1 sinon — commande ou option invalide, commune introuvable, fichier illisible, service en panne pour `cartes etat` —, avec un message en français sur la sortie d'erreur. Un script peut s'y fier.
 - Les tuiles téléchargées sont conservées dans `.cache/tiles/` : relancer une commande ne retélécharge rien.
 - `--max-tuiles` est un garde-fou : au-delà de 5 000 tuiles, l'outil refuse plutôt que de lancer un téléchargement d'une heure par mégarde.

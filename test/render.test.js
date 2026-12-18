@@ -7,8 +7,8 @@ import { gzipSync } from 'node:zlib';
 
 import sharp from 'sharp';
 
-import { readLayer } from '../src/core/layers.js';
-import { attributionText } from '../src/core/overlays.js';
+import { pointRadius, readLayer } from '../src/core/layers.js';
+import { attributionText, legendBoxLayout, legendLayout, legendPoint } from '../src/core/overlays.js';
 import { paperFormat, printSizeMm } from '../src/core/print.js';
 import { extentFromBbox, lonLatToPixel } from '../src/core/tiles.js';
 import {
@@ -271,6 +271,59 @@ describe('legendOverlay', () => {
 
   it('draws nothing when no layer shows on the map', async () => {
     assert.equal(await legendOverlay([], extent), undefined);
+  });
+
+  it('draws the points of a larger size as big as on the map', async () => {
+    const larger = readLayer(
+      JSON.stringify({
+        type: 'FeatureCollection',
+        features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [0.43, 46.78] } }],
+      }),
+      { fileName: 'points-de-collecte.geojson', color: '#b3261e', pointSize: 'tres-grande' },
+    );
+    const { svg } = await legendOverlay([larger], extent);
+    const radius = Number(svg.match(/<circle [^>]*r="([\d.]+)"/)[1]);
+    assert.equal(radius, pointRadius(extent, 3));
+    const { svg: usual } = await legendOverlay([layer], extent);
+    assert.ok(radius > Number(usual.match(/<circle [^>]*r="([\d.]+)"/)[1]));
+  });
+});
+
+describe('legendBoxLayout', () => {
+  const labelWidths = [50, 60, 70];
+  const entriesOf = (radius) => [
+    { label: 'Verre', color: '#2e9e44', shape: 'point', radius },
+    { label: 'Chemin', color: '#1f6fd1', shape: 'line' },
+    { label: 'Zone', color: '#b3261e', shape: 'polygon' },
+  ];
+
+  it('keeps the symbols of the legend as they were when the points are drawn at their usual size', () => {
+    // From a small map to a very big one: the legend before the setting existed, to the pixel.
+    for (let side = 200; side <= 80000; side += 97) {
+      const at = { width: side, height: Math.round(side * 0.7), zoom: 16 };
+      const layout = legendLayout(at);
+      const entries = entriesOf(pointRadius(at));
+      assert.equal(legendPoint(entries[0], layout.symbolSize).radius, layout.symbolSize / 2.4, `côté ${side}`);
+      const { rows, symbolWidth } = legendBoxLayout({ entries, titleWidth: 40, labelWidths, layout, extent: at });
+      assert.equal(symbolWidth, layout.symbolSize, `côté ${side}`);
+      assert.ok(rows.every(({ height }) => height === layout.lineHeight), `côté ${side}`);
+    }
+  });
+
+  it('widens the column of the symbols and the line of a bigger point, so that the labels stay aligned', () => {
+    const at = { width: 1300, height: 1000, zoom: 14 };
+    const layout = legendLayout(at);
+    const { rows, symbolWidth } = legendBoxLayout({ entries: entriesOf(12), titleWidth: 40, labelWidths, layout, extent: at });
+    assert.equal(symbolWidth, 24);
+    assert.ok(rows[0].height >= 24 && rows[0].height > layout.lineHeight);
+    assert.equal(rows[1].height, layout.lineHeight);
+    // Every line leaves the same room for its symbol.
+    rows.forEach(({ width }, index) => assert.equal(width, symbolWidth + layout.padding + labelWidths[index]));
+  });
+
+  it('draws a bigger point with the white outline it has on the map', () => {
+    assert.deepEqual(legendPoint({ radius: 12 }, 13), { radius: 12, strokeWidth: 4 });
+    assert.deepEqual(legendPoint({}, 13), { radius: 13 / 2.4, strokeWidth: 2 });
   });
 });
 
