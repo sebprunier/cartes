@@ -9,8 +9,8 @@ import sharp from 'sharp';
 import { BASEMAPS } from '../src/core/basemaps.js';
 import { readLayer } from '../src/core/layers.js';
 import { MAP_LAYERS } from '../src/core/maplayers.js';
-import { extentFromBbox, tilesInExtent } from '../src/core/tiles.js';
-import { estimateMapFileSize, generateMap } from '../src/node/generate.js';
+import { extentFromBbox, lonLatToPixel, tilesInExtent } from '../src/core/tiles.js';
+import { estimateMapFileSize, generateMap, mapFileName } from '../src/node/generate.js';
 
 // Colombiers, roughly: a small extent at a low zoom, whose tiles are all put in the cache beforehand. The
 // generation then reads them from there, and the tests never reach the network.
@@ -120,6 +120,41 @@ describe('generateMap', () => {
     });
     assert.ok(steps.includes('Ajout de la mention des sources…'));
     assert.ok(!steps.some((message) => message.startsWith('Tracé du contour')));
+  });
+
+  it('veils or erases what is outside the municipality, and keeps the data added there whole', async () => {
+    const { extent } = request();
+    // A point of the data outside the municipality, in the top left corner of the map.
+    const corner = [0.4205, 46.7895];
+    const layers = [
+      readLayer(
+        JSON.stringify({
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: corner } }],
+        }),
+        { fileName: 'points.geojson', color: '#b3261e' },
+      ),
+    ];
+    const read = async (outside) => {
+      const outputPath = path.join(tempDir, `hors-${outside}.png`);
+      await generateMap(request({ outputPath, layers, outside, legend: false }));
+      const { data, info } = await sharp(outputPath).raw().toBuffer({ resolveWithObject: true });
+      const at = (x, y) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x) * info.channels + 3)];
+      const pixel = (lonLat) =>
+        lonLatToPixel(...lonLat, extent.zoom).map((value, index) => Math.round(value - [extent.xMin, extent.yMin][index]));
+      // Outside: the top right corner; inside: a point of the triangle, near its right angle.
+      return { outside: at(extent.width - 3, 3), inside: at(...pixel([0.437, 46.777])), point: at(...pixel(corner)) };
+    };
+    const kept = await read('garder');
+    const faded = await read('estomper');
+    const erased = await read('effacer');
+    assert.deepEqual(kept.outside, [232, 228, 216]);
+    assert.deepEqual(erased.outside, [255, 255, 255]);
+    assert.ok(faded.outside.every((value, index) => value > kept.outside[index] && value < 255), `${faded.outside}`);
+    for (const map of [faded, erased]) assert.deepEqual(map.inside, kept.inside);
+    // The point added stays as it was, outside the municipality too.
+    for (const map of [faded, erased]) assert.deepEqual(map.point, kept.point);
+    assert.ok(kept.point[1] < 100, `${kept.point}`);
   });
 
   it('stops on an aborted signal, before writing anything', async () => {
@@ -243,6 +278,15 @@ describe('generateMap, with a layer of a WMS', () => {
       /^Error: Géorisques ne répond pas pour la couche « PPR mouvements de terrain »/,
     );
     assert.ok(!steps.some((message) => message.startsWith('Téléchargement de') && message.includes('tuiles')), steps.join('\n'));
+  });
+});
+
+describe('mapFileName', () => {
+  it('names what is done outside the municipality, and only when it is not kept', () => {
+    const map = { boundary: BOUNDARY, basemap: BASEMAP, zoom: 16 };
+    assert.equal(mapFileName(map), '86081-colombiers-plan-ign-z16');
+    assert.equal(mapFileName({ ...map, outside: 'garder' }), '86081-colombiers-plan-ign-z16');
+    assert.equal(mapFileName({ ...map, grayscale: true, outside: 'effacer' }), '86081-colombiers-plan-ign-z16-gris-efface');
   });
 });
 

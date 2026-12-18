@@ -352,6 +352,24 @@ describe('API', () => {
     assert.deepEqual([width, height], [map.largeur, map.hauteur]);
   });
 
+  it('erases what is outside the municipality when asked to, under either name, and refuses a mode it does not know', async (t) => {
+    const { call } = await startApi(t);
+    for (const field of ['horsCommune', 'outside']) {
+      const created = await call('POST', '/cartes', { commune: '86081', zoom: 13, [field]: 'effacer' });
+      assert.equal(created.response.status, 202, JSON.stringify(created.body));
+      const map = await waitFor(call, created.body.id);
+      assert.equal(map.statut, 'terminée', map.erreur);
+      assert.equal(map.nomFichier, '86081-colombiers-plan-ign-z13-efface.png');
+      // The corner of the map is outside the municipality: white.
+      const file = await call('GET', map.fichier);
+      const { data } = await sharp(Buffer.from(file.body)).extract({ left: 1, top: 1, width: 1, height: 1 }).raw().toBuffer({ resolveWithObject: true });
+      assert.deepEqual([...data.subarray(0, 3)], [255, 255, 255]);
+    }
+    const refused = await call('POST', '/estimations', { commune: '86081', zoom: 13, horsCommune: 'flou' });
+    assert.equal(refused.response.status, 400);
+    assert.match(refused.body.erreur, /^Le champ horsCommune : Valeur inconnue .* Valeurs possibles : garder, decouper, estomper, effacer\.$/);
+  });
+
   // Measured before the fix: the second map came out with the tiles of the first address, read from the cache.
   it('draws the tiles of its own address for a layer named as another one', async (t) => {
     const { call } = await startApi(t);

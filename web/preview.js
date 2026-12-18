@@ -20,10 +20,12 @@ import { fetchWmsImages, wmsLegendEntries, wmsRequests } from './core/wms.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from './core/vectortiles.js';
 import { withUpdateDates } from './core/metadata.js';
 import { BOUNDARY_SOURCE } from './core/municipalities.js';
-import { attributionText } from './core/overlays.js';
+import { attributionText, boundaryPath } from './core/overlays.js';
+import { boundaryRings, insideSpans, outsideMode } from './core/outside.js';
 import { downloadTiles, extentFromBbox, extentWindow, fetchTile, layerTiles, tilesInExtent } from './core/tiles.js';
 import { engine } from './engine.js';
 import {
+  clipped,
   createCanvas,
   drawAttribution,
   drawBoundary,
@@ -32,6 +34,7 @@ import {
   drawLegend,
   drawPaths,
   drawTile,
+  drawVeil,
   drawWmsBlock,
   legendImageEntry,
 } from './render.js';
@@ -64,7 +67,7 @@ function urbanPlanOf(layer, boundary, extent) {
  * given as a fraction of the map, its center by default.
  */
 export async function renderPreview(request, center) {
-  const { basemapId, boundary, bbox, margin, grayscale, outline, mapLayers = [], layers, legend } = request;
+  const { basemapId, boundary, bbox, margin, grayscale, outline, outside, mapLayers = [], layers, legend } = request;
   const basemap = BASEMAPS[basemapId];
   // A layer published by vintage gets the most recent one the municipality has, as on the map.
   const { layers: chosen } = await resolveMapLayers(chooseMapLayers(mapLayers), centerOf(bbox));
@@ -96,6 +99,7 @@ export async function renderPreview(request, center) {
       grayscale,
       boundary: outline ? boundary : undefined,
       municipality: boundary,
+      outside,
       layers,
       legend,
       attribution,
@@ -110,7 +114,7 @@ export async function renderPreview(request, center) {
  * whole map, in which case there is nothing else to look at.
  */
 export async function renderDetail(request, center) {
-  const { basemapId, boundary, bbox, zoom, margin, grayscale, outline, mapLayers = [], layers } = request;
+  const { basemapId, boundary, bbox, zoom, margin, grayscale, outline, outside, mapLayers = [], layers } = request;
   const basemap = BASEMAPS[basemapId];
   const mapExtent = extentFromBbox(bbox, zoom, margin);
   const area = extentWindow(mapExtent, DETAIL_WIDTH, DETAIL_HEIGHT, center);
@@ -122,6 +126,7 @@ export async function renderDetail(request, center) {
     grayscale,
     boundary: outline ? boundary : undefined,
     municipality: boundary,
+    outside,
     layers,
   });
   return { detail, wholeMap: area.width === mapExtent.width && area.height === mapExtent.height };
@@ -153,11 +158,24 @@ async function paint({
   grayscale,
   boundary,
   municipality,
+  outside,
   layers,
   legend,
   attribution,
 }) {
   const { canvas, context } = createCanvas(area.width, area.height);
+  // What is outside the municipality, as on the map. The tiles and the images are drawn in the coordinates of the
+  // area shown, the shapes in those of the whole map, shifted: each has its path of the boundary, and its spans.
+  const mode = outsideMode(outside);
+  const insideOf = (extent) => {
+    const rings = boundaryRings(municipality, extent);
+    return { spans: insideSpans(rings, extent.width, extent.height), boundaryRings: rings };
+  };
+  const inside = mode.clip ? insideOf(sizedFor) : undefined;
+  const insideArea = mode.clip ? (area === sizedFor ? inside : insideOf(area)) : undefined;
+  const clipArea = mode.clip ? new Path2D(boundaryPath(municipality, area).path) : undefined;
+  const boundaryData = mode.name === 'garder' ? undefined : boundaryPath(municipality, sizedFor).path;
+  const clip = mode.clip ? new Path2D(boundaryData) : undefined;
   const tiles = [...tilesInExtent(area)];
   // As on the map: a layer whose service publishes nothing at this zoom is left out.
   mapLayers = mapLayers.filter((layer) => drawnAtZoom(layer, sizedFor.zoom));
@@ -168,7 +186,7 @@ async function paint({
   const placedLabels = [];
   for (const layer of mapLayers.filter(isUrbanismLayer)) {
     const plan = await urbanPlanOf(layer, municipality, sizedFor);
-    const drawing = urbanPlanDrawing(layer, plan, sizedFor, municipality.name, { avoid: placedLabels });
+    const drawing = urbanPlanDrawing(layer, plan, sizedFor, municipality.name, { avoid: placedLabels, inside });
     placedLabels.push(...drawing.labels.map(({ box }) => box));
     zonings.push(drawing);
     legendExtra.push(...drawing.legend);
@@ -176,7 +194,7 @@ async function paint({
   for (const layer of mapLayers.filter(isVectorLayer)) {
     const tiles = await readVectorLayer(layer, sizedFor);
     vectors.push({ layer, tiles });
-    legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, tiles)));
+    legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, tiles, { extent: sizedFor, inside })));
   }
 
   // The basemap first, then the image layers laid over it, in the order of the catalog.
@@ -197,6 +215,8 @@ async function paint({
         if (content) {
           const detect = Boolean(source.legend) && !drawn;
           const options = { grayscale: grayscale && isBasemap, opacity: source.opacity, detect, scale: wanted.scale };
+          // The layers are cut at the municipality, not the basemap.
+          if (!isBasemap) Object.assign(options, { clip: clipArea, inside: insideArea });
           // Drawn first, then counted: with ||=, the tiles after the first visible one were not drawn at all.
           const visible = await drawTile(context, area, { ...tile, content }, options);
           if (visible) drawn = true;
@@ -218,7 +238,8 @@ async function paint({
     });
     let drawn = false;
     for (const [index, block] of blocks.entries()) {
-      if (images[index] && (await drawWmsBlock(context, block, images[index], { opacity: layer.opacity }))) drawn = true;
+      const options = { opacity: layer.opacity, clip: clipArea, inside: insideArea };
+      if (images[index] && (await drawWmsBlock(context, block, images[index], options))) drawn = true;
     }
     // As on the map: its legend when it drew something on what the preview shows.
     if (drawn) legendExtra.push(...(await wmsLegendEntries(layer, legendImageEntry)));
@@ -226,12 +247,18 @@ async function paint({
 
   context.save();
   context.translate(sizedFor.xMin - area.xMin, sizedFor.yMin - area.yMin);
-  for (const { layer, tiles } of vectors) {
-    drawPaths(context, vectorTileShapes(tiles, sizedFor, { styleOf: vectorStyleOf(layer) }));
-  }
-  for (const { paths } of zonings) drawPaths(context, paths);
+  clipped(context, clip, () => {
+    for (const { layer, tiles } of vectors) {
+      drawPaths(context, vectorTileShapes(tiles, sizedFor, { styleOf: vectorStyleOf(layer) }));
+    }
+    for (const { paths } of zonings) drawPaths(context, paths);
+    if (mode.name !== 'garder') for (const { labels } of zonings) drawLabels(context, labels);
+  });
+  // The veil over what is outside, in the coordinates of the whole map: what follows stays whole.
+  const shown = { x: area.xMin - sizedFor.xMin, y: area.yMin - sizedFor.yMin, width: area.width, height: area.height };
+  if (mode.veil > 0) drawVeil(context, shown, boundaryData, mode.veil);
   if (boundary) drawBoundary(context, boundary, sizedFor);
-  for (const { labels } of zonings) drawLabels(context, labels);
+  if (mode.name === 'garder') for (const { labels } of zonings) drawLabels(context, labels);
   drawLayers(context, layers, sizedFor);
   if (legend) drawLegend(context, layers, sizedFor, legendExtra);
   if (attribution) drawAttribution(context, await attribution, sizedFor);

@@ -88,6 +88,14 @@ const MAP_REQUEST = fieldsObject(REQUEST_FIELDS, {
     marge: { type: 'number', default: 0.03, minimum: 0 },
     dpi: { type: 'integer', default: 150, minimum: 1 },
     gris: { type: 'boolean', default: false },
+    horsCommune: {
+      type: 'string',
+      enum: ['garder', 'decouper', 'estomper', 'effacer'],
+      default: 'garder',
+      description:
+        'Ce qui est dessiné hors de la commune : tout, les couches arrêtées à sa limite, un voile blanc sur le fond ' +
+        'et les couches, ou du blanc. Les données ajoutées, le contour et la légende restent.',
+    },
     contour: { type: 'boolean', default: true },
     legende: { type: 'boolean', default: true },
   },

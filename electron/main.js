@@ -213,6 +213,7 @@ ipcMain.handle('generate', async (event, request) => {
         outline: request.outline,
         legend: request.legend !== false,
         grayscale: request.grayscale,
+        outside: request.outside,
         dpi: request.dpi ?? 150,
         format: request.format,
         outputPath: filePath,

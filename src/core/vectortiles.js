@@ -5,6 +5,7 @@ import { tileUrl } from './basemaps.js';
 import { requestBytes, requestRange } from './http.js';
 import { vectorCategoryOf, vectorStyleOf } from './maplayers.js';
 import { readVectorTile } from './mvt.js';
+import { shapeInside } from './outside.js';
 import { box, boxesOverlap, expandBox, mergeBoxes, pathData } from './overlays.js';
 import { openArchive } from './pmtiles.js';
 import { TILE_SIZE } from './tiles.js';
@@ -119,8 +120,10 @@ async function openSource(layer, { fetchRange, fetchBytes }) {
  * The categories really present in the tiles read, with the color each is drawn in, so that a legend names
  * only what can be seen. Categories are ordered by a number the features carry when they all carry one —
  * a level of hazard reads « faible, moyen, fort », never in the order the tiles happen to arrive in.
+ * With `inside` — the municipality the layers are cut at, see outside.js —, only the categories of the shapes
+ * at least partly inside it count: the others are not drawn.
  */
-export function categoriesInTiles(layer, tiles) {
+export function categoriesInTiles(layer, tiles, { extent, inside } = {}) {
   const categoryOf = vectorCategoryOf(layer);
   const styleOf = vectorStyleOf(layer);
 
@@ -130,6 +133,8 @@ export function categoriesInTiles(layer, tiles) {
       for (const feature of vectorLayer.features) {
         const category = categoryOf(feature.properties);
         if (found.has(category)) continue;
+        const surface = feature.shape === 'polygon';
+        if (inside && !shapeInside(featureRings(tile, vectorLayer, feature, extent), inside, { surface })) continue;
         found.set(category, { color: styleOf(feature.properties)?.fill, rank: rankOf(feature.properties) });
       }
     }
@@ -147,6 +152,15 @@ export function categoriesInTiles(layer, tiles) {
 function rankOf(properties) {
   const numbers = Object.values(properties).filter((value) => typeof value === 'number');
   return numbers.length === 1 ? numbers[0] : undefined;
+}
+
+/** The rings of a feature of a tile, in pixels of the image of `extent`, as vectorTileShapes places them. */
+function featureRings(tile, vectorLayer, feature, extent) {
+  const factor = 2 ** (extent.zoom - tile.zoom);
+  const originX = tile.x * TILE_SIZE * factor - extent.xMin;
+  const originY = tile.y * TILE_SIZE * factor - extent.yMin;
+  const scale = (TILE_SIZE * factor) / vectorLayer.extent;
+  return feature.rings.map((ring) => ring.map(([x, y]) => [originX + x * scale, originY + y * scale]));
 }
 
 /**

@@ -56,6 +56,9 @@ cartes generer 86081 --couche-perso "https://exemple.fr/tuiles/{z}/{x}/{y}.pbf" 
 cartes generer 86081 --couche-perso "https://www.georisques.gouv.fr/services" \
   --couche-perso-couche CAVITE_LOCALISEE --couche-perso-nom "Cavités" --couche-perso-source "© BRGM"
 
+# Ne montrer que la commune : le cadastre s'arrête à sa limite, le reste est effacé
+cartes generer 86081 -z 16 --couches cadastre --hors-commune effacer
+
 # Estimer avant de générer : dimensions, mémoire et poids par niveau de zoom
 cartes generer 86081 --estimer
 ```
@@ -86,7 +89,8 @@ La carte cite alors la Base Adresse Nationale, d'où viennent les positions, dan
 
 ## Ce qu'il faut savoir
 
-- Les cartes sont écrites dans `sorties/`, sous le nom `<code INSEE>-<commune>-<fond>[-<couche>…]-z<zoom>[-gris].<format>` : `86081-colombiers-plan-ign-cadastre-z16.png`, par exemple. La page web et l'API nomment les cartes de la même façon.
+- Les cartes sont écrites dans `sorties/`, sous le nom `<code INSEE>-<commune>-<fond>[-<couche>…]-z<zoom>[-gris][-decoupe|-estompe|-efface].<format>` : `86081-colombiers-plan-ign-cadastre-z16.png`, par exemple. La fin du nom dit ce qui est fait hors de la commune, quand tout n'est pas gardé.
+- `--hors-commune` (`--outside`) vaut `garder`, `decouper`, `estomper` ou `effacer` : ce que [la prise en main](prise-en-main.md#ce-qui-est-hors-de-la-commune) décrit pour le réglage « Hors de la commune ». La page web et l'API nomment les cartes de la même façon.
 - Toute commande se termine avec le code 0 si elle a réussi, 1 sinon — commande ou option invalide, commune introuvable, fichier illisible, service en panne pour `cartes etat` —, avec un message en français sur la sortie d'erreur. Un script peut s'y fier.
 - Les tuiles téléchargées sont conservées dans `.cache/tiles/` : relancer une commande ne retélécharge rien.
 - `--max-tuiles` est un garde-fou : au-delà de 5 000 tuiles, l'outil refuse plutôt que de lancer un téléchargement d'une heure par mégarde.

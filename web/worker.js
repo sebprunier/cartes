@@ -21,11 +21,13 @@ import { fetchWmsImages, wmsLegendEntries, wmsRequests } from './core/wms.js';
 import { readCapabilities } from './core/capabilities.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from './core/vectortiles.js';
 import { BOUNDARY_SOURCE } from './core/municipalities.js';
-import { attributionText } from './core/overlays.js';
+import { attributionText, boundaryPath } from './core/overlays.js';
+import { boundaryRings, insideSpans, outsideMode } from './core/outside.js';
 import { downloadTiles, extentFromBbox, fetchTile, layerTiles, sampleTiles, tilesInExtent } from './core/tiles.js';
 import {
   canRender,
   createCanvas,
+  clipped,
   drawAttribution,
   drawBoundary,
   drawLabels,
@@ -33,6 +35,7 @@ import {
   drawPaths,
   drawLegend,
   drawTile,
+  drawVeil,
   drawWmsBlock,
   legendImageEntry,
   toBlob,
@@ -115,6 +118,7 @@ async function generate({
   format,
   grayscale,
   outline,
+  outside = 'garder',
   mapLayers = [],
   layers = [],
   legend = true,
@@ -128,6 +132,14 @@ async function generate({
         'de bureau, qui n’ont pas cette limite.',
     );
   }
+
+  // What is outside the municipality, as under Node: the layers cut at its limit — their legend then names only
+  // what is inside —, or the outside veiled. The canvas clips with the path of the boundary.
+  const mode = outsideMode(outside);
+  const rings = mode.clip ? boundaryRings(boundary, extent) : undefined;
+  const inside = rings && { spans: insideSpans(rings, extent.width, extent.height), boundaryRings: rings };
+  const boundaryData = mode.name === 'garder' ? undefined : boundaryPath(boundary, extent).path;
+  const clip = mode.clip ? new Path2D(boundaryData) : undefined;
 
   // A layer whose service publishes nothing at this zoom is left out, and not credited. One published by vintage
   // gets the most recent one the municipality has, or is left out, and says so.
@@ -145,7 +157,7 @@ async function generate({
   const placedLabels = [];
   for (const layer of chosen.filter(isUrbanismLayer)) {
     const plan = await readUrbanPlan(boundary.inseeCode, extentBbox(extent), { content: layer.content });
-    const drawing = urbanPlanDrawing(layer, plan, extent, boundary.name, { avoid: placedLabels });
+    const drawing = urbanPlanDrawing(layer, plan, extent, boundary.name, { avoid: placedLabels, inside });
     placedLabels.push(...drawing.labels.map(({ box }) => box));
     if (drawing.warning && !warnings.includes(drawing.warning)) warnings.push(drawing.warning);
     urbanPlans.set(layer.id, drawing);
@@ -192,7 +204,7 @@ async function generate({
   for (const layer of chosen) {
     if (isUrbanismLayer(layer)) {
       const { paths, labels, legend: entries } = urbanPlans.get(layer.id);
-      drawPaths(context, paths);
+      clipped(context, clip, () => drawPaths(context, paths));
       zoneLabels.push(...labels);
       legendExtra.push(...entries);
       continue;
@@ -200,8 +212,9 @@ async function generate({
 
     if (isVectorLayer(layer)) {
       const vectorTiles = await readVectorLayer(layer, extent);
-      drawPaths(context, vectorTileShapes(vectorTiles, extent, { styleOf: vectorStyleOf(layer) }));
-      legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, vectorTiles)));
+      const shapes = vectorTileShapes(vectorTiles, extent, { styleOf: vectorStyleOf(layer) });
+      clipped(context, clip, () => drawPaths(context, shapes));
+      legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, vectorTiles, { extent, inside })));
       postMessage({ progress: { sourceId: layer.id, done: 1, total: 1 } });
       continue;
     }
@@ -209,7 +222,8 @@ async function generate({
     if (isWmsLayer(layer)) {
       let drawn = false;
       for (const { block, content } of wmsImages.get(layer.id)) {
-        if (content && (await drawWmsBlock(context, block, content, { opacity: layer.opacity }))) drawn = true;
+        const options = { opacity: layer.opacity, clip, inside };
+        if (content && (await drawWmsBlock(context, block, content, options))) drawn = true;
       }
       // The service styles its own zoning: its legend is the only one that tells the truth about it. As for a
       // layer of tiles, it is shown only when the layer drew something on this map.
@@ -224,7 +238,8 @@ async function generate({
       loadTile: async (url, tile) => {
         const content = await fetchTile(url);
         if (content) {
-          const options = { opacity: layer.opacity, detect: Boolean(layer.legend) && !drawn, scale: wanted.scale };
+          const detect = Boolean(layer.legend) && !drawn;
+          const options = { opacity: layer.opacity, detect, scale: wanted.scale, clip, inside };
           // Drawn first, then counted: `drawn ||= await drawTile(…)` stopped drawing once a tile had shown
           // something, the right side of ||= being skipped when the left one is true.
           const visible = await drawTile(context, extent, { ...tile, content }, options);
@@ -239,8 +254,14 @@ async function generate({
     if (drawn) legendExtra.push(...layer.legend);
   }
 
+  if (mode.name !== 'garder') {
+    // The labels of the layers, then the veil over what is outside: the outline, the data added, the legend and
+    // the attribution come after, and stay whole.
+    clipped(context, clip, () => drawLabels(context, zoneLabels));
+    drawVeil(context, { x: 0, y: 0, width: extent.width, height: extent.height }, boundaryData, mode.veil);
+  }
   if (outline) drawBoundary(context, boundary, extent);
-  drawLabels(context, zoneLabels);
+  if (mode.name === 'garder') drawLabels(context, zoneLabels);
   drawLayers(context, layers, extent);
   if (legend) drawLegend(context, layers, extent, legendExtra);
   const sources = await datedSources;

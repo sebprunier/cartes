@@ -44,26 +44,42 @@ export async function assemblePixels(extent, tiles, decodeTile) {
 
 /**
  * Draws raw RGBA pixels over the image at position (dx, dy), cropping whatever overflows: a layer laid over a
- * basemap keeps what shows through its transparent parts. `opacity` fades the whole layer.
+ * basemap keeps what shows through its transparent parts. `opacity` fades the whole layer. With `spans` — for each
+ * row of the image, the spans of the pixels inside the municipality (see insideSpans) —, only these are drawn.
+ * Returns whether anything visible was drawn: a layer that draws nothing on the map gets no line in the legend.
  */
-export function blendPixels(source, pixels, dx, dy, width, height, opacity = 1) {
+export function blendPixels(source, pixels, dx, dy, width, height, opacity = 1, spans = undefined) {
   const { data, width: sourceWidth, height: sourceHeight } = source;
   if (data.length !== sourceWidth * sourceHeight * 4) {
     throw new Error(`Pixels de ${data.length} octets, ${sourceWidth * sourceHeight * 4} attendus (RGBA).`);
   }
+  let drawn = false;
+  const firstColumn = Math.max(0, -dx);
+  const endColumn = Math.min(sourceWidth, width - dx);
   for (let row = Math.max(0, -dy); row < sourceHeight && dy + row < height; row++) {
-    for (let column = Math.max(0, -dx); column < sourceWidth && dx + column < width; column++) {
-      const alpha = (data[(row * sourceWidth + column) * 4 + 3] / 255) * opacity;
-      if (alpha === 0) continue;
-      const source0 = (row * sourceWidth + column) * 4;
-      const target0 = ((dy + row) * width + dx + column) * CHANNELS;
-      for (let channel = 0; channel < CHANNELS; channel++) {
-        pixels[target0 + channel] = Math.round(
-          data[source0 + channel] * alpha + pixels[target0 + channel] * (1 - alpha),
-        );
+    // The columns of the source to draw on this row: all of them, or those inside the municipality.
+    const line = spans ? spans[dy + row] : [dx + firstColumn, dx + endColumn];
+    for (let index = 0; index < line.length; index += 2) {
+      const from = Math.max(firstColumn, line[index] - dx);
+      const to = Math.min(endColumn, line[index + 1] - dx);
+      for (let column = from; column < to; column++) {
+        if (blendPixel(data, pixels, row, column, sourceWidth, (dy + row) * width + dx + column, opacity)) drawn = true;
       }
     }
   }
+  return drawn;
+}
+
+/** Blends one pixel of the source over the image, and tells whether it showed anything. */
+function blendPixel(data, pixels, row, column, sourceWidth, target, opacity) {
+  const source0 = (row * sourceWidth + column) * 4;
+  const alpha = (data[source0 + 3] / 255) * opacity;
+  if (alpha === 0) return false;
+  const target0 = target * CHANNELS;
+  for (let channel = 0; channel < CHANNELS; channel++) {
+    pixels[target0 + channel] = Math.round(data[source0 + channel] * alpha + pixels[target0 + channel] * (1 - alpha));
+  }
+  return true;
 }
 
 /** Copies raw RGB pixels at position (dx, dy) of the image, cropping whatever overflows. */

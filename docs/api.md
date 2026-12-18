@@ -102,6 +102,7 @@ Ce sont les options de `cartes generer`, en JSON. Chacun accepte aussi un nom an
 | `marge` | marge autour de la commune | 0.03 |
 | `dpi` | résolution d'impression visée | 150 |
 | `gris` | fond de carte en niveaux de gris | `false` |
+| `horsCommune` | ce qui est dessiné hors de la commune : `garder`, `decouper`, `estomper` ou `effacer`, voir la [prise en main](prise-en-main.md#ce-qui-est-hors-de-la-commune) | `garder` |
 | `contour` | tracer le contour de la commune | `true` |
 | `legende` | afficher la légende des données ajoutées | `true` |
 

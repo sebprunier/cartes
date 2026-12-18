@@ -124,6 +124,16 @@ describe('drawOverlays', () => {
     assert.deepEqual(pixelAt(pixels, extent.width, 4151, 3), [0, 0, 255], 'second bloc');
   });
 
+  it('draws inside the municipality only, given the path of its boundary', async () => {
+    const extent = { width: 20, height: 10 };
+    const pixels = Buffer.alloc(extent.width * extent.height * 3, 255);
+    const cover = { svg: '<rect width="20" height="10" fill="rgb(0,0,255)"/>', box: { x: 0, y: 0, width: 20, height: 10 } };
+    await drawOverlays(pixels, extent, [cover], { clip: 'M5,0L15,0L15,10L5,10Z' });
+    assert.deepEqual(pixelAt(pixels, extent.width, 10, 5), [0, 0, 255]);
+    assert.deepEqual(pixelAt(pixels, extent.width, 2, 5), [255, 255, 255]);
+    assert.deepEqual(pixelAt(pixels, extent.width, 17, 5), [255, 255, 255]);
+  });
+
   it('leaves a block untouched when nothing falls in it', async () => {
     const extent = { width: 4200, height: 8 };
     const pixels = Buffer.alloc(extent.width * extent.height * 3, 255);

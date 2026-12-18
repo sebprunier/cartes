@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { insideSpans } from '../src/core/outside.js';
 import { MAP_LAYERS, mapLayerLegendEntries } from '../src/core/maplayers.js';
 import { attributionText, expandBox } from '../src/core/overlays.js';
 import { extentFromBbox } from '../src/core/tiles.js';
@@ -198,6 +199,22 @@ describe('urbanPlanShapes', () => {
     const [x1, y1] = pixelOf(0.435, 46.775);
     assert.ok(Math.abs(labels[0].x - (x0 + x1) / 2) < (x1 - x0) / 10, `${labels[0].x}`);
     assert.ok(Math.abs(labels[0].y - options.fontSize * 0.35 - (y0 + y1) / 2) < (y1 - y0) / 10, `${labels[0].y}`);
+  });
+
+  it('neither labels nor names in the legend a zone outside the municipality, when the layers are cut', () => {
+    const zones = [
+      { category: 'U', label: 'Ub', polygons: [square(0.425, 46.775, 0.005)] },
+      { category: 'N', label: 'Np', polygons: [square(0.435, 46.775, 0.005)] },
+    ];
+    // The municipality: the western half of the map.
+    const [xMid] = pixelOf(0.432, 46.78);
+    const boundary = [[[0, 0], [xMid, 0], [xMid, extent.height], [0, extent.height]]];
+    const inside = { spans: insideSpans(boundary, extent.width, extent.height), boundaryRings: boundary };
+    const { paths, labels, categories } = urbanPlanShapes(zones, extent, { ...options, inside });
+    // Both are drawn — the clip cuts the second —, but only the first is named.
+    assert.equal(paths.length, 2);
+    assert.deepEqual(labels.map(({ text }) => text), ['Ub']);
+    assert.deepEqual([...categories], ['U']);
   });
 
   it('leaves out what falls outside the map', () => {

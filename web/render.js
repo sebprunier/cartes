@@ -12,6 +12,7 @@ import {
   outlineStrokeWidth,
 } from './core/overlays.js';
 import { grayscaleRgba } from './core/image.js';
+import { isInside } from './core/outside.js';
 import { TILE_SIZE } from './core/tiles.js';
 
 /** White canvas of the size of the extent, with its 2D context. */
@@ -61,10 +62,16 @@ async function grayBitmap(bitmap) {
  * whether the tile holds anything visible — a layer that draws nothing gets no line in the legend. Reading its
  * pixels back costs a little, and is asked only for the layers that have a legend.
  */
-export async function drawTile(context, extent, tile, { grayscale = false, opacity = 1, detect = false, scale = 1 } = {}) {
+export async function drawTile(
+  context,
+  extent,
+  tile,
+  { grayscale = false, opacity = 1, detect = false, scale = 1, clip, inside } = {},
+) {
   let bitmap = await createImageBitmap(new Blob([tile.content]));
   if (grayscale) bitmap = await grayBitmap(bitmap);
   context.save();
+  if (clip) context.clip(clip, 'evenodd');
   context.globalAlpha = opacity;
   // A tile of a lower zoom level, drawn larger pixel by pixel, as the Node engine does: smoothed, it looked no
   // better and weighed more.
@@ -72,14 +79,8 @@ export async function drawTile(context, extent, tile, { grayscale = false, opaci
   const side = TILE_SIZE * scale;
   context.drawImage(bitmap, tile.x * side - extent.xMin, tile.y * side - extent.yMin, side, side);
   context.restore();
-  let visible;
-  if (detect) {
-    const probe = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
-    probe.drawImage(bitmap, 0, 0);
-    const { data } = probe.getImageData(0, 0, bitmap.width, bitmap.height);
-    visible = false;
-    for (let index = 3; index < data.length && !visible; index += 4) visible = data[index] > 0;
-  }
+  const place = { x: tile.x * side - extent.xMin, y: tile.y * side - extent.yMin, width: side, height: side };
+  const visible = detect ? hasVisiblePixel(bitmap, place, inside) : undefined;
   bitmap.close();
   return visible;
 }
@@ -91,24 +92,56 @@ export async function legendImageEntry(content) {
 }
 
 /** Draws one image of a WMS layer at its place, scaled when it was asked for at a lower resolution. */
-export async function drawWmsBlock(context, block, content, { opacity = 1 } = {}) {
+export async function drawWmsBlock(context, block, content, { opacity = 1, clip, inside } = {}) {
   const bitmap = await createImageBitmap(new Blob([content]));
   context.save();
+  if (clip) context.clip(clip, 'evenodd');
   context.globalAlpha = opacity;
   context.drawImage(bitmap, 0, 0, bitmap.width, bitmap.height, block.x, block.y, block.width, block.height);
   context.restore();
-  const visible = hasVisiblePixel(bitmap);
+  const visible = hasVisiblePixel(bitmap, block, inside);
   bitmap.close();
   return visible;
 }
 
-/** Whether an image holds anything visible, or is all transparent. */
-function hasVisiblePixel(bitmap) {
+/**
+ * Whether an image holds anything visible, or is all transparent. With `inside` — the layers being cut at the
+ * municipality, see outside.js —, only what falls inside it counts, the image being drawn at `place` in the map.
+ */
+function hasVisiblePixel(bitmap, place, inside) {
   const probe = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
   probe.drawImage(bitmap, 0, 0);
   const { data } = probe.getImageData(0, 0, bitmap.width, bitmap.height);
-  for (let index = 3; index < data.length; index += 4) if (data[index] > 0) return true;
+  const [scaleX, scaleY] = [place.width / bitmap.width, place.height / bitmap.height];
+  for (let index = 3; index < data.length; index += 4) {
+    if (data[index] === 0) continue;
+    if (!inside) return true;
+    const pixel = (index - 3) / 4;
+    const x = place.x + ((pixel % bitmap.width) + 0.5) * scaleX;
+    const y = place.y + (Math.floor(pixel / bitmap.width) + 0.5) * scaleY;
+    if (isInside(inside.spans, x, y)) return true;
+  }
   return false;
+}
+
+/** Draws what `draw` draws inside the municipality only, when `clip` — its Path2D — is given. */
+export function clipped(context, clip, draw) {
+  context.save();
+  if (clip) context.clip(clip, 'evenodd');
+  draw();
+  context.restore();
+}
+
+/**
+ * Lays the white veil over what is outside the municipality: `area` is the rectangle of the image to cover, and
+ * `boundary` the path data of the boundary, in the same coordinates. `opacity` 1 erases what is outside.
+ */
+export function drawVeil(context, area, boundary, opacity) {
+  if (opacity <= 0) return;
+  context.save();
+  context.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+  context.fill(new Path2D(`M${area.x},${area.y}h${area.width}v${area.height}h${-area.width}Z${boundary}`), 'evenodd');
+  context.restore();
 }
 
 /** Draws the municipality boundary, from the same path as the one used by the command line. */

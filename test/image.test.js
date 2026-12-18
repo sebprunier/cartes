@@ -51,6 +51,24 @@ describe('blendPixels', () => {
   });
 });
 
+describe('blendPixels, inside a municipality', () => {
+  it('draws only where the spans say the municipality is, and tells whether it drew anything there', () => {
+    // The second and third columns of the first row are inside; the rest, outside.
+    const spans = [[1, 3], []];
+    const pixels = whiteImage();
+    assert.equal(blendPixels(tile(4, 2, [0, 0, 255, 255]), pixels, 0, 0, 4, 2, 1, spans), true);
+    assert.deepEqual(pixelAt(pixels, 0, 0), [255, 255, 255]);
+    assert.deepEqual(pixelAt(pixels, 1, 0), [0, 0, 255]);
+    assert.deepEqual(pixelAt(pixels, 2, 0), [0, 0, 255]);
+    assert.deepEqual(pixelAt(pixels, 3, 0), [255, 255, 255]);
+    assert.deepEqual(pixelAt(pixels, 1, 1), [255, 255, 255]);
+    // A layer whose visible part is all outside draws nothing: it gets no line in the legend.
+    const outside = tile(1, 1, [0, 0, 255, 255]);
+    assert.equal(blendPixels(outside, whiteImage(), 3, 0, 4, 2, 1, spans), false);
+    assert.equal(blendPixels(outside, whiteImage(), 3, 0, 4, 2, 1), true);
+  });
+});
+
 describe('grayscaleRgba', () => {
   it('turns pixels gray with the coefficients of sharp, keeping their transparency', () => {
     const data = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0, 200, 200, 200, 255]);

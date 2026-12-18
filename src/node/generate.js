@@ -26,7 +26,8 @@ import {
   normalizeName,
   resolveMunicipality,
 } from '../core/municipalities.js';
-import { attributionText } from '../core/overlays.js';
+import { attributionText, boundaryPath } from '../core/overlays.js';
+import { boundaryRings, insideSpans, outsideMode, outsideSuffix, veilOutside } from '../core/outside.js';
 import { downloadTiles, extentFromBbox, layerTiles, sampleTiles, tilesInExtent } from '../core/tiles.js';
 import { extentBbox, readUrbanPlan, urbanPlanDrawing } from '../core/urbanism.js';
 import { categoriesInTiles, readVectorLayer, vectorTileShapes } from '../core/vectortiles.js';
@@ -83,11 +84,14 @@ export async function planMap({ municipality, department, zoom, margin, mapLayer
   return { boundary, bbox, extent, warnings };
 }
 
-/** Name of the file of a map, without its extension: the municipality, the basemap, the layers and the zoom. */
-export function mapFileName({ boundary, basemap, mapLayers = [], zoom, grayscale = false }) {
+/**
+ * Name of the file of a map, without its extension: the municipality, the basemap, the layers and the zoom, and
+ * what is done outside the municipality when it is not kept — the names of 1.0 stay as they were.
+ */
+export function mapFileName({ boundary, basemap, mapLayers = [], zoom, grayscale = false, outside = 'garder' }) {
   return (
     `${boundary.inseeCode}-${normalizeName(boundary.name).replaceAll(' ', '-')}-${basemap.id}` +
-    `${mapLayers.map((layer) => `-${layer.id}`).join('')}-z${zoom}${grayscale ? '-gris' : ''}`
+    `${mapLayers.map((layer) => `-${layer.id}`).join('')}-z${zoom}${grayscale ? '-gris' : ''}${outsideSuffix(outside)}`
   );
 }
 
@@ -97,7 +101,8 @@ export function mapFileName({ boundary, basemap, mapLayers = [], zoom, grayscale
  * - `basemap`, `mapLayers`: the basemap and the chosen layers, as the catalogs define them;
  * - `boundary`: the outline of the municipality, drawn unless `outline` is false;
  * - `layers`: the data added to the map, as `readLayer` returns them;
- * - `legend`: false to leave the legend out.
+ * - `legend`: false to leave the legend out;
+ * - `outside`: what is drawn outside the municipality, among the modes of outside.js — all of it by default.
  *
  * `onStep(message)` tells what is being done, and what went wrong along the way without stopping the map;
  * `onProgress({ sourceId, done, total })` counts the tiles or images of each source. An aborted `signal` stops
@@ -115,6 +120,7 @@ export async function generateMap(
     outline = true,
     legend = true,
     grayscale = false,
+    outside = 'garder',
     dpi,
     format,
     outputPath,
@@ -125,6 +131,12 @@ export async function generateMap(
 ) {
   const { zoom } = extent;
   const warnings = [];
+  // What is outside the municipality: the pixels inside it, computed once, unless everything is kept. The layers
+  // are cut at its limit — their legend then names only what is inside —, or the outside is veiled.
+  const mode = outsideMode(outside);
+  const rings = mode.clip || mode.veil > 0 ? boundaryRings(boundary, extent) : undefined;
+  const spans = rings && insideSpans(rings, extent.width, extent.height);
+  const inside = mode.clip ? { spans, boundaryRings: rings } : undefined;
   // A layer whose service publishes nothing at this zoom is left out, and not credited: its warning said so.
   // One published by vintage gets the most recent one the municipality has, or is left out, and says so.
   const [lonMin, latMin, lonMax, latMax] = extentBbox(extent);
@@ -156,7 +168,7 @@ export async function generateMap(
   for (const layer of mapLayers.filter(isUrbanismLayer)) {
     onStep(`Lecture de « ${layer.name} » pour ${boundary.name}, sur le Géoportail de l’urbanisme…`);
     const plan = await readUrbanPlan(boundary.inseeCode, extentBbox(extent), { content: layer.content });
-    const drawing = urbanPlanDrawing(layer, plan, extent, boundary.name, { avoid: placedLabels });
+    const drawing = urbanPlanDrawing(layer, plan, extent, boundary.name, { avoid: placedLabels, inside });
     placedLabels.push(...drawing.labels.map(({ box }) => box));
     // The zoning and the prescriptions of a municipality without a document say it alike: once is enough.
     if (drawing.warning && !warnings.includes(drawing.warning)) warnings.push(drawing.warning);
@@ -223,13 +235,16 @@ export async function generateMap(
       onStep(`  ${shapes.length} forme(s) dessinée(s) depuis ${vectorTiles.length} tuile(s)${coarser}.`);
       onProgress({ sourceId: layer.id, done: 1, total: 1 });
       vectorShapes.push(...shapes);
-      legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, vectorTiles)));
+      legendExtra.push(...mapLayerLegendEntries(layer, categoriesInTiles(layer, vectorTiles, { extent, inside })));
       continue;
     }
 
     if (isWmsLayer(layer)) {
       const blocks = wmsBlocks.get(layer.id);
-      const { missing: missingBlocks, drawn } = await drawWmsLayer(pixels, extent, blocks, { opacity: layer.opacity });
+      const { missing: missingBlocks, drawn } = await drawWmsLayer(pixels, extent, blocks, {
+        opacity: layer.opacity,
+        inside: inside?.spans,
+      });
       if (missingBlocks > 0) onStep(`  ${missingBlocks} image(s) indisponible(s) : le fond reste visible.`);
       // The service styles its own zoning: its legend is the only one that tells the truth about it. As for a
       // layer of tiles, it is shown only when the layer drew something on this map.
@@ -244,6 +259,7 @@ export async function generateMap(
     const { missing: missingLayerTiles, drawn } = await drawMapLayer(pixels, extent, downloaded, {
       opacity: layer.opacity,
       scale: wanted.scale,
+      inside: inside?.spans,
     });
     // A layer of tiles can declare its legend; it is shown only when the layer drew something on this map.
     if (drawn) legendExtra.push(...(layer.legend ?? []));
@@ -253,9 +269,20 @@ export async function generateMap(
   }
 
   stopIfAborted();
-  const overlays = vectorOverlays(vectorShapes);
-  if (outline) overlays.push(boundaryOutline(boundary, extent));
-  overlays.push(...labelOverlays(zoneLabels));
+  const overlays = [];
+  if (mode.name === 'garder') {
+    overlays.push(...vectorOverlays(vectorShapes));
+    if (outline) overlays.push(boundaryOutline(boundary, extent));
+    overlays.push(...labelOverlays(zoneLabels));
+  } else {
+    // The layers first, cut at the limit or not, then the veil over what is outside: the outline, the data added,
+    // the legend and the attribution come after, and stay whole.
+    onStep(`${mode.label}…`);
+    const clip = mode.clip ? boundaryPath(boundary, extent).path : undefined;
+    await drawOverlays(pixels, extent, [...vectorOverlays(vectorShapes), ...labelOverlays(zoneLabels)], { clip });
+    veilOutside(pixels, extent.width, extent.height, spans, mode.veil);
+    if (outline) overlays.push(boundaryOutline(boundary, extent));
+  }
   overlays.push(...layerOverlays(layers, extent));
   if (legend) overlays.push(await legendOverlay(layers, extent, legendExtra));
 

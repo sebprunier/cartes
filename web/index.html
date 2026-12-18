@@ -112,6 +112,19 @@
               à un mètre, 300 pour un document tenu en main, qui sera deux fois plus petit sur le papier.
             </span>
           </p>
+          <p>
+            <label for="outside">Hors de la commune</label>
+            <button type="button" class="hint-toggle" aria-expanded="false" aria-controls="hint-outside">
+              <svg class="hint-icon" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle class="hint-ring" cx="10" cy="10" r="8.25" /><path class="hint-mark" d="M7.8 7.7a2.3 2.3 0 0 1 4.4.9c0 1.6-2.2 1.8-2.2 3.3" /><circle class="hint-dot" cx="10" cy="14.6" r="1" /></svg><span class="visually-hidden"> Aide sur ce qui est hors de la commune</span>
+            </button>
+            <select id="outside" aria-describedby="hint-outside"></select>
+            <span class="hint" id="hint-outside" hidden>
+              Ce que la carte montre autour de la commune : tout, comme le fond de carte le donne ; les couches
+              arrêtées à sa limite, le fond restant entier pour garder les repères ; un voile blanc sur le fond et
+              les couches, qui fait ressortir la commune ; ou du blanc. Vos données, le contour, la légende et la
+              mention des sources restent entiers.
+            </span>
+          </p>
           <p class="checkboxes" role="group" aria-labelledby="options-title">
             <span class="group-title" id="options-title">Options</span>
             <span class="checkbox-line">

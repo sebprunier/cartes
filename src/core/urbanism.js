@@ -7,6 +7,7 @@ import { HttpError, request } from './http.js';
 import { labelFontSize } from './layers.js';
 import { STATUS_PAGE_URL } from './links.js';
 import { mapLayerLegendEntries } from './maplayers.js';
+import { isInside, shapeInside } from './outside.js';
 import { box, boxesOverlap, expandBox, mergeBoxes, pathData } from './overlays.js';
 import { TILE_SIZE, lonLatToPixel } from './tiles.js';
 
@@ -193,10 +194,11 @@ export function urbanPlanSource(layer, documents, municipalityName) {
  * What a platform draws of the zoning or the prescriptions on the map of `extent`: the shapes and their labels,
  * the lines of the legend for the kinds shown, the source to credit — and, for a municipality without a
  * document, a warning instead, the map being generated without them. `avoid` holds the boxes of labels already
- * placed by another layer: the number of a reserved site is not written over the code of its zone.
+ * placed by another layer: the number of a reserved site is not written over the code of its zone. With `inside`,
+ * the layers are cut at the municipality (see outside.js): what lies outside it is neither labelled nor in the legend.
  */
-export function urbanPlanDrawing(layer, plan, extent, municipalityName, { avoid = [] } = {}) {
-  const options = { styles: layer.styles, opacity: layer.opacity, fontSize: labelFontSize(extent), avoid };
+export function urbanPlanDrawing(layer, plan, extent, municipalityName, { avoid = [], inside } = {}) {
+  const options = { styles: layer.styles, opacity: layer.opacity, fontSize: labelFontSize(extent), avoid, inside };
   const { paths, labels, categories } =
     layer.content === 'prescriptions'
       ? prescriptionShapes(plan.prescriptions, extent, options)
@@ -215,7 +217,7 @@ export function urbanPlanDrawing(layer, plan, extent, municipalityName, { avoid 
  * and the labels written on them. A label goes where the zone is widest, and is left out where it would not fit
  * or would cover another one.
  */
-export function urbanPlanShapes(zones, extent, { styles, opacity, fontSize, avoid = [] }) {
+export function urbanPlanShapes(zones, extent, { styles, opacity, fontSize, avoid = [], inside }) {
   const scale = Math.max(extent.width, extent.height);
   const strokeWidth = Math.max(1, Math.round(scale / 2500));
   const image = box(0, 0, extent.width, extent.height);
@@ -230,7 +232,7 @@ export function urbanPlanShapes(zones, extent, { styles, opacity, fontSize, avoi
       const rings = polygon.map((ring) => ring.map(([lon, lat]) => pixel(lon, lat, extent)));
       const area = expandBox(ringsBox(rings), strokeWidth);
       if (!boxesOverlap(area, image)) continue;
-      categories.add(zone.category);
+      if (!inside || shapeInside(rings, inside)) categories.add(zone.category);
       paths.push({
         path: pathData(rings, true),
         box: area,
@@ -246,6 +248,7 @@ export function urbanPlanShapes(zones, extent, { styles, opacity, fontSize, avoi
       const spot = widestPoint(rings, area, image);
       // A label wider than the zone would say nothing about it, and hide what surrounds it.
       if (!spot || spot.room < Math.max(width, fontSize) / 2) continue;
+      if (inside && !isInside(inside.spans, spot.x, spot.y)) continue;
       const labelBox = box(spot.x - width / 2 - 2, spot.y - fontSize * 0.5 - 2, width + 4, fontSize + 4);
       if (!within(labelBox, image) || taken.some((other) => boxesOverlap(labelBox, other))) continue;
       taken.push(labelBox);
@@ -259,7 +262,7 @@ export function urbanPlanShapes(zones, extent, { styles, opacity, fontSize, avoi
  * Shapes of the prescriptions in image pixels: surfaces outlined over a light wash of their color, lines, and
  * points as dots, drawn in that order so that none hides another. A reserved site carries its number.
  */
-export function prescriptionShapes(prescriptions, extent, { styles, opacity, fontSize, avoid = [] }) {
+export function prescriptionShapes(prescriptions, extent, { styles, opacity, fontSize, avoid = [], inside }) {
   const scale = Math.max(extent.width, extent.height);
   const strokeWidth = Math.max(2, Math.round(scale / 1500));
   const radius = Math.max(3, Math.round(scale / 500));
@@ -277,7 +280,7 @@ export function prescriptionShapes(prescriptions, extent, { styles, opacity, fon
         const [x, y] = pixel(part[0], part[1], extent);
         const area = box(x - radius - 1, y - radius - 1, 2 * radius + 2, 2 * radius + 2);
         if (!boxesOverlap(area, image)) continue;
-        categories.add(prescription.category);
+        if (!inside || isInside(inside.spans, x, y)) categories.add(prescription.category);
         layers.point.push({
           path: circlePath(x, y, radius),
           box: area,
@@ -294,8 +297,8 @@ export function prescriptionShapes(prescriptions, extent, { styles, opacity, fon
       const pixels = rings.map((ring) => ring.map(([lon, lat]) => pixel(lon, lat, extent)));
       const area = expandBox(ringsBox(pixels), strokeWidth);
       if (!boxesOverlap(area, image)) continue;
-      categories.add(prescription.category);
       const polygon = prescription.shape === 'polygon';
+      if (!inside || shapeInside(pixels, inside, { surface: polygon })) categories.add(prescription.category);
       layers[prescription.shape].push({
         path: pathData(pixels, polygon),
         box: area,
@@ -312,7 +315,7 @@ export function prescriptionShapes(prescriptions, extent, { styles, opacity, fon
       // Most reserved sites are narrow strips, to widen a road: their number is written across the strip, as long
       // as it covers no other label — it refers to the list of the PLU, and a site without it says little.
       const spot = widestPoint(pixels, area, image);
-      if (!spot) continue;
+      if (!spot || (inside && !isInside(inside.spans, spot.x, spot.y))) continue;
       const labelBox = box(spot.x - width / 2 - 2, spot.y - labelSize * 0.5 - 2, width + 4, labelSize + 4);
       if (!within(labelBox, image) || taken.some((other) => boxesOverlap(labelBox, other))) continue;
       taken.push(labelBox);

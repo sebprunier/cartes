@@ -19,6 +19,7 @@ describe('parseCommandLine', () => {
     assert.equal(options.basemap, 'plan-ign');
     assert.equal(options.zoom, '17');
     assert.equal(options.grayscale, false);
+    assert.equal(options.outside, 'garder');
     assert.equal(options.department, undefined);
     assert.equal(options.cache, '.cache/tiles');
   });
@@ -28,13 +29,13 @@ describe('parseCommandLine', () => {
       'generer', '86081', '--departement', '86', '-f', 'ortho-ign', '--sortie', 'carte.jpg', '--marge', '0.1',
       '--gris', '--sans-contour', '--estimer', '--max-tuiles', '10', '--paralleles', '2', '--format', 'tif',
       '--couche-perso', 'https://exemple.fr/wms', '--couche-perso-couche', 'CAVITE', '--couche-perso-nom', 'Cavités',
-      '--couche-perso-source', '© BRGM', '--donnees', 'lieux.csv', '--donnees-a-verifier',
+      '--couche-perso-source', '© BRGM', '--donnees', 'lieux.csv', '--donnees-a-verifier', '--hors-commune', 'effacer',
     ]);
     const english = parseCommandLine([
       'generate', '86081', '--department', '86', '--basemap', 'ortho-ign', '--output', 'carte.jpg', '--margin', '0.1',
       '--grayscale', '--no-outline', '--estimate', '--max-tiles', '10', '--concurrency', '2', '--format', 'tif',
       '--custom-layer', 'https://exemple.fr/wms', '--custom-layer-layer', 'CAVITE', '--custom-layer-name', 'Cavités',
-      '--custom-layer-source', '© BRGM', '--data', 'lieux.csv', '--data-unverified',
+      '--custom-layer-source', '© BRGM', '--data', 'lieux.csv', '--data-unverified', '--outside', 'effacer',
     ]);
     assert.deepEqual(french, english);
     assert.equal(french.options.basemap, 'ortho-ign');

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { insideSpans } from '../src/core/outside.js';
 import { TILE_SIZE, extentFromBbox } from '../src/core/tiles.js';
 import {
   VectorLayerError,
@@ -83,6 +84,16 @@ describe('categoriesInTiles', () => {
     const layer = { categoryProperty: 'ALEA', styles: { Fort: { fill: '#c0392b' }, Moyen: { fill: '#e8913c' } } };
     const tiles = [tileWith(0, 0, 12, ring, { ALEA: 'Fort' }), tileWith(1, 0, 12, ring, { ALEA: 'Moyen' })];
     assert.deepEqual([...categoriesInTiles(layer, tiles).keys()].sort(), ['Fort', 'Moyen']);
+  });
+
+  it('lists only the levels drawn inside the municipality, when the layers are cut at its limit', () => {
+    const layer = { categoryProperty: 'ALEA', styles: { Fort: { fill: '#c0392b' }, Moyen: { fill: '#e8913c' } } };
+    const extent = { zoom: 12, xMin: 0, yMin: 0, width: 512, height: 256 };
+    // Fort in the first tile, Moyen in the second; the municipality covers most of the first tile only.
+    const tiles = [tileWith(0, 0, 12, ring, { ALEA: 'Fort' }), tileWith(1, 0, 12, ring, { ALEA: 'Moyen' })];
+    const boundary = [[[0, 0], [200, 0], [200, 200], [0, 200]]];
+    const inside = { spans: insideSpans(boundary, 512, 256), boundaryRings: boundary };
+    assert.deepEqual([...categoriesInTiles(layer, tiles, { extent, inside }).keys()], ['Fort']);
   });
 
   it('takes the label and the color from the tiles of a layer that has no style table', () => {

@@ -18,6 +18,7 @@ import { CapabilitiesError, completeWmsDefinitions } from '../core/capabilities.
 import { MunicipalityNotFound, searchMunicipalities } from '../core/municipalities.js';
 import { paperFormat, printSizeMm } from '../core/print.js';
 import { extentFromBbox, groundResolution } from '../core/tiles.js';
+import { OutsideError, outsideMode } from '../core/outside.js';
 import { CUSTOM_LAYER_FIELDS, DATA_FIELDS, LAYER_FIELDS, REQUEST_FIELDS } from './api-fields.js';
 import { estimateMapFileSize, generateMap, mapFileName, planMap } from './generate.js';
 import { openApi } from './openapi.js';
@@ -371,6 +372,7 @@ async function run(map, { cacheDir, outputDir, concurrency }) {
         outline: request.outline,
         legend: request.legend,
         grayscale: request.grayscale,
+        outside: request.outside,
         dpi: request.dpi,
         format: request.format,
         outputPath: map.filePath,
@@ -500,6 +502,12 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
   const format = typeof formatName === 'string' ? ownValue(OUTPUT_FORMATS, formatName.toLowerCase()) : undefined;
   if (!format) throw new ApiError(400, `Format inconnu : ${formatName}. Formats disponibles : png, jpg, tif.`);
   const grayscale = booleanField(fields.grayscale, 'gris', false);
+  let outside;
+  try {
+    outside = outsideMode(fields.outside).name;
+  } catch (error) {
+    throw error instanceof OutsideError ? new ApiError(400, `Le champ horsCommune : ${error.message}`) : error;
+  }
   const outline = booleanField(fields.outline, 'contour', true);
   const legend = booleanField(fields.legend, 'legende', true);
 
@@ -554,7 +562,7 @@ export async function resolveRequest(body, { maxZoom = Infinity, customLayers = 
     if (error instanceof MunicipalityNotFound || error instanceof MapLayerError) throw new ApiError(400, error.message);
     throw error;
   }
-  return { basemap, zoom, dpi, margin, format, grayscale, outline, legend, mapLayers, layers, plan };
+  return { basemap, zoom, dpi, margin, format, grayscale, outside, outline, legend, mapLayers, layers, plan };
 }
 
 /** The fields of an object, by their English name, whichever name they were given: unknown ones are refused. */

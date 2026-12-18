@@ -47,11 +47,14 @@ Options de « generer » :
                             propriété qui porte la couleur des objets ; par défaut : couleur, color
                             (les styles écrits dans le fichier sont toujours respectés)
   -o, --sortie <fichier>    fichier de sortie, défaut :
-                            sorties/<code INSEE>-<commune>-<fond>[-<couches>]-z<zoom>[-gris].<format>
+                            sorties/<code INSEE>-<commune>-<fond>[-<couches>]-z<zoom>[-gris][-<hors commune>].<format>
       --format <format>     png, jpg ou tif ; défaut : jpg pour les photographies aériennes (ortho-ign), png sinon
       --marge <fraction>    marge autour de la commune, défaut : 0.03
       --dpi <n>             résolution d'impression visée, défaut : 150
       --gris                fond de carte en niveaux de gris
+      --hors-commune <mode> ce qui est dessiné hors de la commune : garder (tout, par défaut), decouper (les
+                            couches s'arrêtent à sa limite), estomper (un voile blanc sur le fond et les couches)
+                            ou effacer (du blanc) ; les données ajoutées, le contour et la légende restent
       --sans-contour        ne pas tracer le contour de la commune
       --sans-legende        ne pas afficher la légende des données ajoutées
       --donnees-a-verifier  dessiner aussi les adresses géocodées « à vérifier », et non les seules trouvées
@@ -102,7 +105,7 @@ introuvable, service en panne.
 Les commandes et options existent aussi en anglais : search, basemaps, maplayers, generate, geocode, serve, status,
 --department, --basemap, --maplayers, --maplayers-opacity, --custom-layer, --custom-layer-layer, --custom-layer-name,
 --custom-layer-source, --custom-layer-opacity, --data, --data-title, --data-category, --data-color,
---data-unverified, --municipality, --output, --margin, --grayscale, --no-outline, --no-legend, --estimate,
+--data-unverified, --municipality, --output, --margin, --grayscale, --outside, --no-outline, --no-legend, --estimate,
 --max-tiles, --concurrency, --host, --help.`;
 
 // French command names, mapped to the English names used in code (which are accepted too).
@@ -140,6 +143,7 @@ export const OPTIONS = {
   margin: { type: 'string', french: 'marge', default: '0.03' },
   dpi: { type: 'string', default: '150' },
   grayscale: { type: 'boolean', french: 'gris', default: false },
+  outside: { type: 'string', french: 'hors-commune', default: 'garder' },
   'no-outline': { type: 'boolean', french: 'sans-contour', default: false },
   'no-legend': { type: 'boolean', french: 'sans-legende', default: false },
   'data-unverified': { type: 'boolean', french: 'donnees-a-verifier', default: false },

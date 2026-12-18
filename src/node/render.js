@@ -82,9 +82,10 @@ export function assembleTiles(extent, tiles, { grayscale = false } = {}) {
  * the basemap gray so that what is laid over it stands out. Returns the number of tiles that could not be
  * drawn, which leave the basemap visible, and whether any tile had something to show — a layer that draws
  * nothing on the map gets no line in the legend. With `scale`, the tiles are those of a lower zoom level — the
- * last one the service publishes — each drawn `scale` times larger.
+ * last one the service publishes — each drawn `scale` times larger. With `inside`, the spans of the pixels inside
+ * the municipality (see outside.js), the layer is drawn there only, and tells only what it drew there.
  */
-export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale = 1 } = {}) {
+export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale = 1, inside } = {}) {
   let missing = 0;
   let drawn = false;
   for (const tile of tiles) {
@@ -98,8 +99,7 @@ export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale =
       // 22.6 MB for the land cover of Colombiers at zoom 17 — and looked no better.
       if (scale > 1) image = image.resize(TILE_SIZE * scale, TILE_SIZE * scale, { kernel: 'nearest' });
       const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
-      drawn ||= hasVisiblePixel(data);
-      blendPixels(
+      const visible = blendPixels(
         { data, width: info.width, height: info.height },
         pixels,
         tile.x * TILE_SIZE * scale - extent.xMin,
@@ -107,7 +107,9 @@ export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale =
         extent.width,
         extent.height,
         opacity,
+        inside,
       );
+      if (visible) drawn = true;
     } catch {
       // Corrupted cache file, or not an image: delete it so that it gets downloaded again.
       await removeTile(tile.content);
@@ -115,12 +117,6 @@ export async function drawMapLayer(pixels, extent, tiles, { opacity = 1, scale =
     }
   }
   return { missing, drawn };
-}
-
-/** Whether RGBA pixels hold anything visible, or are all transparent. */
-export function hasVisiblePixel(data) {
-  for (let index = 3; index < data.length; index += 4) if (data[index] > 0) return true;
-  return false;
 }
 
 /**
@@ -141,7 +137,7 @@ export async function legendImageEntry(bytes) {
  * image had something to show: a layer that draws nothing on the map, as the polluted soils of most
  * municipalities, gets no line in the legend.
  */
-export async function drawWmsLayer(pixels, extent, blocks, { opacity = 1 } = {}) {
+export async function drawWmsLayer(pixels, extent, blocks, { opacity = 1, inside } = {}) {
   let missing = 0;
   let drawn = false;
   for (const block of blocks) {
@@ -154,8 +150,8 @@ export async function drawWmsLayer(pixels, extent, blocks, { opacity = 1 } = {})
       image = image.resize(block.width, block.height);
     }
     const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
-    drawn ||= hasVisiblePixel(data);
-    blendPixels({ data, width: info.width, height: info.height }, pixels, block.x, block.y, extent.width, extent.height, opacity);
+    const source = { data, width: info.width, height: info.height };
+    if (blendPixels(source, pixels, block.x, block.y, extent.width, extent.height, opacity, inside)) drawn = true;
   }
   return { missing, drawn };
 }
@@ -349,8 +345,11 @@ function escapeMarkup(text) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-/** Draws SVG elements (in image pixels) directly into the pixels, block by block. */
-export async function drawOverlays(pixels, extent, overlays) {
+/**
+ * Draws SVG elements (in image pixels) directly into the pixels, block by block. With `clip`, the SVG path data of
+ * the boundary, they are drawn inside the municipality only: the layers cut at its limit (see outside.js).
+ */
+export async function drawOverlays(pixels, extent, overlays, { clip } = {}) {
   const { width, height } = extent;
   const source = { raw: { width, height, channels: CHANNELS }, limitInputPixels: false };
   const drawn = overlays.filter(Boolean);
@@ -362,9 +361,13 @@ export async function drawOverlays(pixels, extent, overlays) {
       const block = box(left, top, blockWidth, blockHeight);
       const elements = drawn.filter((overlay) => boxesOverlap(overlay.box, block)).map(({ svg }) => svg);
       if (elements.length === 0) continue;
+      const content = clip
+        ? `<defs><clipPath id="commune"><path d="${clip}" clip-rule="evenodd"/></clipPath></defs>` +
+          `<g clip-path="url(#commune)">${elements.join('')}</g>`
+        : elements.join('');
       const svg =
         `<svg xmlns="http://www.w3.org/2000/svg" width="${blockWidth}" height="${blockHeight}" ` +
-        `viewBox="${left} ${top} ${blockWidth} ${blockHeight}">${elements.join('')}</svg>`;
+        `viewBox="${left} ${top} ${blockWidth} ${blockHeight}">${content}</svg>`;
       const { data, info } = await sharp(pixels, source)
         .extract({ left, top, width: blockWidth, height: blockHeight })
         .composite([{ input: Buffer.from(svg) }])

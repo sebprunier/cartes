@@ -16,6 +16,7 @@ export const REQUEST_FIELDS = {
   marge: 'margin',
   dpi: 'dpi',
   gris: 'grayscale',
+  horsCommune: 'outside',
   contour: 'outline',
   legende: 'legend',
 };

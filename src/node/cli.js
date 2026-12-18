@@ -7,6 +7,7 @@ import path, { basename } from 'node:path';
 
 import { BASEMAPS } from '../core/basemaps.js';
 import { MAP_LAYERS, MapLayerError, chooseMapLayers, mapLayersByTheme } from '../core/maplayers.js';
+import { OutsideError, outsideMode } from '../core/outside.js';
 import { formatBytes, imageMemory } from '../core/estimates.js';
 import {
   MunicipalityNotFound,
@@ -281,6 +282,12 @@ async function generate(input, options) {
   const concurrency = parseInteger(options.concurrency, '--paralleles', 1);
   const margin = Number(options.margin);
   if (!(margin >= 0)) throw new UsageError('--marge doit être un nombre positif.');
+  let outside;
+  try {
+    outside = outsideMode(options.outside).name;
+  } catch (error) {
+    throw error instanceof OutsideError ? new UsageError(`--hors-commune : ${error.message}`) : error;
+  }
 
   const layers = options.data.map((file, index) => {
     try {
@@ -340,7 +347,7 @@ async function generate(input, options) {
   const { path: outputPath, format } = resolveOutputPath(
     options,
     basemap.outputFormat,
-    `sorties/${mapFileName({ boundary, basemap, mapLayers, zoom, grayscale })}`,
+    `sorties/${mapFileName({ boundary, basemap, mapLayers, zoom, grayscale, outside })}`,
   );
 
   console.log(`Commune       : ${boundary.name} (${boundary.inseeCode})`);
@@ -375,6 +382,7 @@ async function generate(input, options) {
       outline: !options['no-outline'],
       legend: !options['no-legend'],
       grayscale,
+      outside,
       dpi,
       format,
       outputPath,

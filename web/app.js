@@ -36,6 +36,7 @@ import { renderDetail, renderPreview } from './preview.js';
 import { extentFromBbox, groundResolution } from './core/tiles.js';
 import { engine } from './engine.js';
 import { comboboxKey, movedCenter } from './keyboard.js';
+import { DEFAULT_OUTSIDE, OUTSIDE_MODES, outsideSuffix } from './core/outside.js';
 
 const ZOOM_LEVELS = 7; // Zoom levels shown in the table, up to the maximum of the basemap.
 const DEFAULT_ZOOM = 16;
@@ -68,6 +69,7 @@ const zoomChoice = element('zoom');
 const formatChoice = element('format');
 const dpiField = element('dpi');
 const grayscaleBox = element('grayscale');
+const outsideChoice = element('outside');
 const outlineBox = element('outline');
 const mapLayerList = element('map-layers');
 const mapLayersEmpty = element('map-layers-empty');
@@ -145,6 +147,8 @@ const layers = [];
 for (const basemap of Object.values(BASEMAPS)) {
   basemapChoice.append(new Option(basemap.name, basemap.id));
 }
+for (const [name, { label }] of Object.entries(OUTSIDE_MODES)) outsideChoice.append(new Option(label, name));
+outsideChoice.value = DEFAULT_OUTSIDE;
 // The layers laid over the basemap: those of the catalog first, in its order, then those added by address.
 // A layer of the catalog is kept as { id, opacity }; a layer added by address carries its whole description,
 // which is what the generation needs to fetch it.
@@ -790,6 +794,7 @@ zoomChoice.addEventListener('change', () => {
 dpiField.addEventListener('change', showEstimates);
 formatChoice.addEventListener('change', clearPreview);
 grayscaleBox.addEventListener('change', clearPreview);
+outsideChoice.addEventListener('change', clearPreview);
 outlineBox.addEventListener('change', clearPreview);
 legendBox.addEventListener('change', clearPreview);
 fileInput.addEventListener('change', () => addFiles(fileInput.files));
@@ -1172,6 +1177,7 @@ function previewRequest() {
     margin: MARGIN,
     grayscale: grayscaleBox.checked,
     outline: outlineBox.checked,
+    outside: outsideChoice.value,
     mapLayers: chosenMapLayers(),
     layers,
     legend: legendBox.checked,
@@ -1476,6 +1482,7 @@ async function generate() {
         format: formatChoice.value,
         grayscale: grayscaleBox.checked,
         outline: outlineBox.checked,
+        outside: outsideChoice.value,
         mapLayers: chosenMapLayers(),
         layers,
         legend: legendBox.checked,
@@ -1557,7 +1564,7 @@ function defaultFileName() {
   return (
     `${municipality.boundary.inseeCode}-${normalizeName(municipality.boundary.name).replaceAll(' ', '-')}` +
     `-${basemapChoice.value}${chosenMapLayers().map(({ id }) => `-${id}`).join('')}-z${zoomChoice.value}` +
-    `${grayscaleBox.checked ? '-gris' : ''}.${formatChoice.value}`
+    `${grayscaleBox.checked ? '-gris' : ''}${outsideSuffix(outsideChoice.value)}.${formatChoice.value}`
   );
 }
 

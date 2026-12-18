@@ -36,6 +36,19 @@ Une image — PNG ou JPEG, et TIFF dans l'application de bureau et en ligne de c
 
 Cette mention n'est pas décorative : la licence des données impose de citer la source et la fraîcheur de l'information. **Conservez-la si vous recadrez ou retouchez la carte.** Voir [Sources et licences](donnees-et-licences.md).
 
+### Ce qui est hors de la commune
+
+Une carte montre le rectangle qui englobe la commune, et donc une part des communes voisines. Le réglage **Hors de la commune** décide de ce qui en est dessiné :
+
+| Choix | Le fond de carte, hors de la commune | Les couches, hors de la commune |
+| --- | --- | --- |
+| Tout garder (par défaut) | visible | visibles |
+| Couches limitées à la commune | visible : les routes et les bourgs voisins servent de repères | retirées |
+| Estomper l'extérieur | sous un voile blanc, encore lisible | sous le même voile |
+| Effacer l'extérieur | blanc | effacées |
+
+Vos données, le contour, la légende et la mention des sources restent entiers : un point de collecte juste de l'autre côté de la limite, fréquenté par les habitants, garde sa place. Quand les couches sont limitées à la commune, ou effacées au-dehors, la légende ne nomme que ce qui est dessiné à l'intérieur. Retirer une couche hors de la commune peut cacher ce qui commence juste à sa limite, une zone inondable chez le voisin par exemple : c'est pourquoi tout est gardé par défaut.
+
 ## Pour aller plus loin
 
 - [Choisir le zoom et le format papier](zoom-et-impression.md) — la question qui décide de tout le reste
