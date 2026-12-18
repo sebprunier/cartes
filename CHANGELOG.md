@@ -8,6 +8,7 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ### Ajouté
 
+- La page de génération et l'application se parcourent au clavier seul (#44). La commune se choisit dans la liste des résultats avec les flèches, puis Entrée ; Échap la ferme. Le champ et la liste portent les rôles qu'un lecteur d'écran attend d'une liste de suggestions. La zone de dépôt des fichiers s'atteint par Tab, et s'ouvre avec Entrée ou Espace. La miniature de l'aperçu prend le focus, et ses flèches déplacent l'extrait.
 - Une couche « Obligations légales de débroussaillement » (OLD), de l'IGN : les massifs exposés au feu et la bande de 200 m qui les entoure, où chaque propriétaire doit débroussailler autour de ses constructions, dans les 52 départements concernés. Le zonage est informatif, et la légende de la carte le rappelle : les règles viennent de l'arrêté de la préfecture. En ligne de commande : `--couches debroussaillement` (#41).
 
 ## [1.0.2] – 2026-12-17

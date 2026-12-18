@@ -385,7 +385,7 @@ button:disabled:hover {
 }
 
 #results li:hover,
-#results li:focus {
+#results li[aria-selected='true'] {
   outline: none;
   background: var(--accent-soft);
 }

@@ -57,6 +57,7 @@ node src/node/cli.js --aide
 | `src/node/cache.js` | cache des tuiles sur disque |
 | `src/node/render.js` | rendu avec sharp : décodage des tuiles, surcouches et écriture du fichier |
 | `web/` | page web : interface, moteur de rendu sur canvas, aperçu et worker |
+| `web/keyboard.js` | ce que font les touches dans la recherche de commune et sur la miniature de l'aperçu, sans rien importer : les tests le chargent |
 | `web/preview.js` | aperçu avant génération : miniature de la commune et extrait à l'échelle réelle |
 | `electron/` | application de bureau : processus principal, pont vers l'interface et moteur de rendu |
 | `scripts/build-web.js` | construit le site dans `dist/` : la documentation à la racine, la page de génération dans `dist/generer/` (avec `--serve`, sert le tout en local) |

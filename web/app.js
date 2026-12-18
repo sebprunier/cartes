@@ -35,6 +35,7 @@ import { paperFormat, printSizeMm } from './core/print.js';
 import { renderDetail, renderPreview } from './preview.js';
 import { extentFromBbox, groundResolution } from './core/tiles.js';
 import { engine } from './engine.js';
+import { comboboxKey, movedCenter } from './keyboard.js';
 
 const ZOOM_LEVELS = 7; // Zoom levels shown in the table, up to the maximum of the basemap.
 const DEFAULT_ZOOM = 16;
@@ -132,6 +133,9 @@ if (engine.desktop) for (const link of document.querySelectorAll('[data-web-only
 
 let municipality;
 let pendingSearch;
+// The municipalities the search found, and the one highlighted in their list with the arrows, -1 for none.
+let found = [];
+let activeResult = -1;
 const layers = [];
 
 for (const basemap of Object.values(BASEMAPS)) {
@@ -758,6 +762,14 @@ for (const event of ['scroll', 'resize']) {
 }
 
 searchField.addEventListener('input', debounce(search, 300));
+searchField.addEventListener('keydown', (event) => {
+  const action = comboboxKey(event.key, { active: activeResult, count: found.length, expanded: !searchResults.hidden });
+  if (!action.handled) return;
+  event.preventDefault();
+  showResults(action.expanded);
+  highlightResult(action.active);
+  if (action.choose !== undefined) select(found[action.choose]);
+});
 basemapChoice.addEventListener('change', () => {
   fillZooms();
   showEstimates();
@@ -802,29 +814,63 @@ cancelButton.addEventListener('click', cancel);
 async function search() {
   const input = searchField.value.trim();
   // One letter is enough: Y is a municipality of the Somme.
-  searchResults.hidden = input.length === 0;
-  if (input.length === 0) return;
+  if (input.length === 0) {
+    found = [];
+    showResults(false);
+    return;
+  }
 
   const currentSearch = (pendingSearch = searchMunicipalities(input));
   try {
     const municipalities = await currentSearch;
     if (currentSearch !== pendingSearch) return; // A more recent search took over.
+    found = municipalities;
+    activeResult = -1;
     searchResults.replaceChildren(
-      ...municipalities.map((found) => {
+      ...municipalities.map((municipality, index) => {
         const item = document.createElement('li');
-        item.textContent = describeMunicipality(found);
-        item.addEventListener('click', () => select(found));
+        item.id = `result-${index}`;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', 'false');
+        item.textContent = describeMunicipality(municipality);
+        item.addEventListener('click', () => select(municipality));
         return item;
       }),
     );
-    searchResults.hidden = municipalities.length === 0;
+    searchField.removeAttribute('aria-activedescendant');
+    showResults(municipalities.length > 0);
   } catch (error) {
     showError(`Recherche impossible : ${error.message}`, searchError);
   }
 }
 
+/** Shows or hides the list of the municipalities found, and tells the field, which announces it. */
+function showResults(shown) {
+  searchResults.hidden = !shown;
+  searchField.setAttribute('aria-expanded', String(shown));
+  if (!shown) highlightResult(-1);
+}
+
+/**
+ * Highlights a municipality of the list, chosen with the arrows: the focus stays in the field, which names the
+ * option to a screen reader through `aria-activedescendant`.
+ */
+function highlightResult(index) {
+  activeResult = index;
+  for (const [position, item] of [...searchResults.children].entries()) {
+    item.setAttribute('aria-selected', String(position === index));
+  }
+  const item = searchResults.children[index];
+  if (item) {
+    searchField.setAttribute('aria-activedescendant', item.id);
+    item.scrollIntoView({ block: 'nearest' });
+  } else {
+    searchField.removeAttribute('aria-activedescendant');
+  }
+}
+
 async function select(found) {
-  searchResults.hidden = true;
+  showResults(false);
   searchField.value = found.name;
   try {
     const boundary = await fetchBoundary(found.inseeCode);
@@ -1116,7 +1162,12 @@ async function showPreview() {
   await Promise.all([drawPreviewViews(), estimateWeight()]);
 }
 
+// Where the extract of the preview is centred on the map, as fractions of it, and the part of the map it shows.
+let detailCenter = { x: 0.5, y: 0.5 };
+let detailShare = { x: 1, y: 1 };
+
 async function drawPreviewViews() {
+  detailCenter = { x: 0.5, y: 0.5 };
   await drawPreview(async (request) => {
     const { overview, overviewZoom, ...detail } = await renderPreview(request);
     previewOverview.replaceChildren(overviewCanvas(overview, request));
@@ -1129,6 +1180,7 @@ async function drawPreviewViews() {
 
 /** Redraws the detail at the point clicked on the miniature, the rest of the preview being unchanged. */
 async function moveDetail(request, center) {
+  detailCenter = center;
   await drawPreview(() => renderDetail(request, center));
 }
 
@@ -1139,11 +1191,13 @@ async function drawPreview(draw) {
   previewProgress.hidden = false;
   try {
     const { detail, wholeMap } = await draw(request);
+    const { width, height } = extentFromBbox(request.bbox, request.zoom, request.margin);
+    detailShare = { x: Math.min(1, detail.width / width), y: Math.min(1, detail.height / height) };
     previewDetail.replaceChildren(displayable(detail));
     previewDetailCaption.textContent = wholeMap
       ? `Carte entière au zoom ${request.zoom}, à l'échelle réelle.`
       : `Extrait au zoom ${request.zoom}, à l'échelle réelle : un pixel de l'aperçu est un pixel de la carte. ` +
-        'Cliquez sur la miniature pour le déplacer.';
+        'Cliquez sur la miniature pour le déplacer, ou, au clavier, utilisez ses flèches.';
     previewViews.hidden = false;
   } catch (error) {
     showError(`Aperçu impossible : ${error.message}`, previewError);
@@ -1153,14 +1207,26 @@ async function drawPreview(draw) {
   }
 }
 
-/** The miniature, on which a click chooses the part of the map shown in the detail. */
+/**
+ * The miniature, on which a click chooses the part of the map shown in the detail. Without a mouse, it takes the
+ * focus, and its arrows move the detail half of its width at a time.
+ */
 function overviewCanvas(offscreen, request) {
   const canvas = displayable(offscreen);
   canvas.className = 'clickable';
   canvas.title = "Cliquez pour déplacer l'extrait";
+  canvas.tabIndex = 0;
   canvas.addEventListener('click', (event) => {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     moveDetail(request, { x: (event.clientX - left) / width, y: (event.clientY - top) / height });
+  });
+  canvas.addEventListener('keydown', (event) => {
+    const center = movedCenter(event.key, detailCenter, detailShare);
+    if (!center) return;
+    // The page does not scroll under an arrow meant for the miniature, even while the extract is being drawn.
+    event.preventDefault();
+    if (previewButton.disabled || (center.x === detailCenter.x && center.y === detailCenter.y)) return;
+    moveDetail(request, center);
   });
   return canvas;
 }

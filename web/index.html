@@ -47,8 +47,17 @@
           comment choisir le niveau de zoom selon le format papier visé.
         </p>
         <label for="search">Nom de la commune</label>
-        <input id="search" type="search" placeholder="Colombiers" autocomplete="off" />
-        <ul id="results" hidden></ul>
+        <input
+          id="search"
+          type="search"
+          placeholder="Colombiers"
+          autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="false"
+          aria-controls="results"
+        />
+        <ul id="results" role="listbox" aria-label="Communes trouvées" tabindex="-1" hidden></ul>
         <p id="selected-municipality" hidden></p>
         <p id="search-error" class="error" hidden></p>
       </section>
@@ -247,6 +256,7 @@
           titre la légende.
         </p>
         <label id="drop-zone" for="data-files">
+          <input id="data-files" class="visually-hidden" type="file" accept=".geojson,.json,.csv" multiple />
           <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M11 16V7.8l-2.6 2.6L7 9l5-5 5 5-1.4 1.4L13 7.8V16h-2Zm-6 4a2 2 0 0 1-2-2v-3h2v3h14v-3h2v3a2 2 0 0 1-2 2H5Z"/></svg>
           <strong>Glissez vos fichiers ici, ou cliquez pour les choisir</strong>
           <span>GeoJSON ou CSV, un ou plusieurs à la fois</span>
@@ -256,7 +266,6 @@
           envoyées, au service de l'IGN.
         </p>
         <div id="geocoding" class="geocoding" hidden></div>
-        <input id="data-files" type="file" accept=".geojson,.json,.csv" multiple hidden />
         <ul id="layers"></ul>
         <p class="checkboxes" id="legend-choice" hidden>
           <span class="checkbox-line">
