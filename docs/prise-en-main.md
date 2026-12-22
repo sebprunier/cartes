@@ -12,13 +12,13 @@ L'outil est libre et gratuit. Les données viennent de services publics — IGN,
 
 2. **Réglez la carte** : le fond (plan ou photographies aériennes) et le niveau de zoom. Le tableau des dimensions indique, pour chaque zoom, la taille de l'image et le format papier correspondant. Commencez par le zoom déjà sélectionné.
 
-   ![La deuxième étape : le fond de carte, le niveau de zoom et le format choisis, et au-dessous le tableau des dimensions pour chaque zoom, la ligne du zoom choisi en évidence](images/captures/generer-2-reglages.png)
+   ![La deuxième étape : le fond de carte, le niveau de zoom, le format, la résolution et le réglage « Hors de la commune », et au-dessous le tableau des dimensions pour chaque zoom, la ligne du zoom choisi en évidence](images/captures/generer-2-reglages.png)
 
 3. **Ajoutez des données**, si vous le souhaitez : des couches publiques — cadastre, risques — ou vos propres fichiers. Cette étape est facultative ; la page [Ajouter des données](donnees.md) la détaille.
 
 4. **Affichez l'aperçu.** Il montre la commune entière réduite, un extrait à l'échelle réelle, et le poids du fichier. C'est le moment de vérifier que les noms de rue seront lisibles une fois imprimés.
 
-   ![L'aperçu : à gauche la commune entière réduite, à droite un extrait à l'échelle réelle autour du bourg, et au-dessous le poids estimé du fichier](images/captures/generer-4-apercu.png)
+   ![L'aperçu : le poids estimé du fichier, puis à gauche la commune entière réduite et à droite un extrait à l'échelle réelle autour du bourg](images/captures/generer-4-apercu.png)
 
 5. **Générez la carte**, puis téléchargez-la. Le téléchargement des tuiles prend de quelques secondes à quelques minutes selon la taille demandée ; l'avancement s'affiche source par source. Ensuite, « Modifier les réglages » remonte aux réglages en gardant tout, pour une autre carte de la même commune ; « Nouvelle carte » repart de zéro — dans l'application, aussi par le menu Fichier —, en gardant les couches ajoutées par leur adresse.
 

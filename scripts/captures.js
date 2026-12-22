@@ -170,10 +170,14 @@ const STEPS = [
   },
   {
     name: 'donnees-geocodage-offre',
-    // The file of addresses alone in the list, as a first file: the points of the examples are taken away.
-    before: `[...document.querySelectorAll('#layers > li button')]
-      .find((button) => button.textContent.trim() === 'Retirer')
-      ?.click();`,
+    // The file of addresses alone in the list, as a first file: the points of the examples are taken away. The
+    // button says « Retirer », then to a screen reader what it removes.
+    before: `{
+      const remove = [...document.querySelectorAll('#layers > li button')]
+        .find((button) => button.textContent.trim().startsWith('Retirer'));
+      if (!remove) throw new Error('Pas de bouton « Retirer » pour le fichier des exemples');
+      remove.click();
+    }`,
     file: (work) => path.join(work, 'adresses.csv'),
     act: `await captures.wait(() => captures.shown(document.getElementById('geocoding')), "l'offre");`,
     frame: `captures.frame(document.getElementById('geocoding'))`,

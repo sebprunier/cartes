@@ -37,7 +37,7 @@ L'aperçu répond à la question par l'image plutôt que par le calcul. Il montr
 - **la commune entière réduite**, pour vérifier le cadrage, les données et la légende ;
 - **un extrait à l'échelle réelle** : un pixel de l'aperçu est un pixel de la carte. C'est là que se juge la lisibilité des étiquettes. Un clic sur la miniature déplace l'extrait — allez voir le bourg, où le texte est le plus dense. Au clavier, la miniature prend le focus, et ses flèches déplacent l'extrait.
 
-![L'aperçu : à gauche la commune entière réduite, à droite un extrait à l'échelle réelle autour du bourg, et au-dessous le poids estimé du fichier](images/captures/generer-4-apercu.png)
+![L'aperçu : le poids estimé du fichier, puis à gauche la commune entière réduite et à droite un extrait à l'échelle réelle autour du bourg](images/captures/generer-4-apercu.png)
 
 Le poids estimé du fichier s'affiche en même temps, à ±30 % environ.
 

@@ -73,7 +73,7 @@ Les adresses saisies sont retenues pour vos prochaines cartes — dans votre nav
 
 Glissez un fichier dans la zone prévue, ou cliquez dessus pour le choisir — au clavier, elle s'atteint par Tab, comme un bouton. En ligne de commande, c'est `--donnees`.
 
-![Un fichier de données ajouté : son nom, le nombre d'objets lus, le titre de la légende modifiable, et le choix de la propriété qui porte les catégories](images/captures/donnees-fichier.png)
+![Un fichier de données ajouté : son nom, le nombre d'objets lus, le titre de la légende modifiable, et les menus de la légende, des couleurs et de la taille des points, au-dessus des catégories et de leur couleur](images/captures/donnees-fichier.png)
 
 ### Formats acceptés
 
