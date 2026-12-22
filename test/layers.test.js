@@ -17,6 +17,7 @@ import {
   legendTitle,
   readLayer,
 } from '../src/core/layers.js';
+import { boxesOverlap } from '../src/core/overlays.js';
 import { extentFromBbox } from '../src/core/tiles.js';
 
 const COLOMBIERS_BBOX = [0.38344088, 46.75332418, 0.48673916, 46.80743244];
@@ -367,15 +368,17 @@ describe('label placement', () => {
       ),
     );
 
+  // Two points 0.0004° apart, 4.7 px at zoom 14: close enough for their labels to collide, too far apart for
+  // a same place, which would set them side by side.
   it('moves a label to the other side rather than writing it over its neighbour', () => {
-    const [{ points }] = layersShapes([at([[0.43, 46.78], [0.4302, 46.78]])], extent);
+    const [{ points }] = layersShapes([at([[0.43, 46.78], [0.4304, 46.78]])], extent);
     assert.equal(points.filter(({ label }) => label).length, 2);
     assert.notEqual(points[0].labelAlign, points[1].labelAlign);
   });
 
   it('places the labels of every layer in a single pass, in the order of the files', () => {
     const first = at([[0.43, 46.78]]);
-    const second = at([[0.4302, 46.78]]);
+    const second = at([[0.4304, 46.78]]);
     const [one, other] = layersShapes([first, second], extent);
     assert.ok(one.points[0].label && other.points[0].label);
     assert.notEqual(one.points[0].labelAlign, other.points[0].labelAlign);
@@ -387,16 +390,103 @@ describe('label placement', () => {
   it('drops the labels that find no free place, and keeps their points', () => {
     const crowded = at([
       [0.43, 46.78],
-      [0.43001, 46.78],
-      [0.43002, 46.78001],
-      [0.43001, 46.78002],
-      [0.43, 46.78002],
+      [0.4304, 46.78],
+      [0.4308, 46.78],
+      [0.4312, 46.78],
+      [0.4316, 46.78],
     ]);
     const [{ points }] = layersShapes([crowded], extent);
     assert.equal(points.length, 5);
     const written = points.filter(({ label }) => label);
     assert.ok(written.length > 0 && written.length < 5);
     assert.ok(written.every(({ labelX, labelY }) => Number.isFinite(labelX) && Number.isFinite(labelY)));
+  });
+});
+
+describe('points of a same place', () => {
+  const points = (places, { pointSize, fileName = 'points.geojson' } = {}) =>
+    readLayer(
+      geoJson(places.map(([lon, lat, nom]) => feature({ type: 'Point', coordinates: [lon, lat] }, nom ? { nom } : {}))),
+      { fileName, pointSize },
+    );
+  const distance = (one, other) => Math.hypot(one.x - other.x, one.y - other.y);
+  const mean = (drawn) => [drawn.reduce((sum, { x }) => sum + x, 0) / drawn.length, drawn.reduce((sum, { y }) => sum + y, 0) / drawn.length];
+  const where = (lon, lat) => {
+    const [{ points: [alone] }] = layersShapes([points([[lon, lat]])], extent);
+    return alone;
+  };
+  // Every pair of symbols touches at most, by a rounding error.
+  const apart = (drawn) =>
+    drawn.every((one, index) => drawn.slice(index + 1).every((other) => distance(one, other) >= one.radius + other.radius - 1e-9));
+
+  it('sets two points of the same place side by side, touching, around where they are', () => {
+    const [{ points: drawn }] = layersShapes([points([[0.43, 46.78, 'Cimetière'], [0.43, 46.78, 'Cimetière']])], extent);
+    const { x, y } = where(0.43, 46.78);
+    assert.equal(distance(drawn[0], drawn[1]), drawn[0].radius + drawn[1].radius);
+    assert.deepEqual(mean(drawn), [x, y]);
+    assert.equal(drawn[0].y, y);
+    // In the order of the file, the first on the left.
+    assert.ok(drawn[0].x < drawn[1].x);
+    assert.deepEqual(drawn[0].box, { x: drawn[0].x - drawn[0].radius, y: y - drawn[0].radius, width: 2 * drawn[0].radius, height: 2 * drawn[0].radius });
+  });
+
+  it('writes a name shared by the points of a place once, beside the whole group', () => {
+    const [{ points: drawn }] = layersShapes([points([[0.43, 46.78, 'Cimetière'], [0.43, 46.78, 'Cimetière'], [0.43, 46.78]])], extent);
+    const written = drawn.filter(({ label }) => label);
+    assert.equal(written.length, 1);
+    const right = Math.max(...drawn.map(({ x, radius }) => x + radius));
+    assert.ok(written[0].labelX > right, `${written[0].labelX} > ${right}`);
+    assert.ok(drawn.every(({ box }) => !boxesOverlap(box, written[0].labelBox)));
+  });
+
+  it('keeps the different names of a place, each beside its own point', () => {
+    const [{ points: drawn }] = layersShapes([points([[0.43, 46.78, 'Verre'], [0.43, 46.78, 'Papier']])], extent);
+    assert.deepEqual(drawn.map(({ label }) => label), ['Verre', 'Papier']);
+    assert.deepEqual(drawn.map(({ labelAlign }) => labelAlign), ['end', 'start']);
+  });
+
+  it('groups the points of several files, one per kind of container', () => {
+    const glass = points([[0.43, 46.78, 'Cimetière']], { fileName: 'verre.geojson' });
+    const paper = points([[0.43, 46.78, 'Cimetière']], { fileName: 'papier.geojson' });
+    const [one, other] = layersShapes([glass, paper], extent);
+    assert.equal(distance(one.points[0], other.points[0]), one.points[0].radius + other.points[0].radius);
+    assert.equal([one.points[0].label, other.points[0].label].filter(Boolean).length, 1);
+  });
+
+  it('keeps the side of each point, and lines up the points of a place along the way they spread', () => {
+    // 0.00005° is 0.6 px at zoom 14: the eastern point stays on the right, the northern one on top.
+    const [{ points: row }] = layersShapes([points([[0.43005, 46.78], [0.43, 46.78]])], extent);
+    assert.ok(row[0].x > row[1].x && row[0].y === row[1].y);
+    const [{ points: column }] = layersShapes([points([[0.43, 46.78], [0.43, 46.78005]])], extent);
+    assert.ok(column[1].y < column[0].y && column[0].x === column[1].x);
+  });
+
+  it('leaves where they are the points too far apart to hide each other', () => {
+    // 4.7 px apart, while the points have a radius of 4 px: they overlap, without one covering the other.
+    const [{ points: drawn }] = layersShapes([points([[0.43, 46.78], [0.4304, 46.78]])], extent);
+    assert.deepEqual([drawn[0].x, drawn[1].x], [where(0.43, 46.78).x, where(0.4304, 46.78).x]);
+    assert.ok(drawn.every(({ around }) => around === undefined));
+  });
+
+  it('groups farther apart the bigger points, which hide more', () => {
+    const [{ points: drawn }] = layersShapes([points([[0.43, 46.78], [0.4304, 46.78]], { pointSize: 'grande' })], extent);
+    assert.equal(distance(drawn[0], drawn[1]), 2 * drawn[0].radius);
+  });
+
+  it('sets four to eight points around a circle, and more on rings around a central one', () => {
+    for (const count of [3, 4, 6, 8, 9, 30]) {
+      const [{ points: drawn }] = layersShapes([points(Array.from({ length: count }, () => [0.43, 46.78]))], extent);
+      const centre = mean(drawn);
+      const { x, y, radius } = where(0.43, 46.78);
+      assert.ok(apart(drawn), `${count} points`);
+      assert.ok(Math.hypot(centre[0] - x, centre[1] - y) < (count > 8 ? 2 * radius : 1e-9), `${count} points`);
+      const farthest = Math.max(...drawn.map((point) => Math.hypot(point.x - x, point.y - y)));
+      // Up to eight on a circle whose chords are a diameter; beyond, rings one diameter apart around a central
+      // point, six on the first: nine fill two of them, thirty three.
+      const limit = { 3: 2, 4: 1.42, 6: 2, 8: 2.62, 9: 4, 30: 6 }[count] * radius;
+      if (count === 9) assert.equal(drawn.filter((point) => Math.abs(Math.hypot(point.x - x, point.y - y) - 2 * radius) < 1e-9).length, 6);
+      assert.ok(farthest <= limit + 1e-9, `${count} points : ${farthest} > ${limit}`);
+    }
   });
 });
 

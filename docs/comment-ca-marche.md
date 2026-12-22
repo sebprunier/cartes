@@ -59,7 +59,7 @@ Sur ce fond, l'outil pose ensuite ses calques, du dessous vers le dessus. Voici 
 
 ![La même carte, recouverte de l'aléa retrait-gonflement des argiles, en orange là où il est moyen, en rose là où il est fort](images/comment-calques-2-couche.png "2. Une couche : l'aléa argiles, dessiné par l'outil.")
 
-**Le contour de la commune et vos données**, avec leurs étiquettes, placées pour ne pas se recouvrir.
+**Le contour de la commune et vos données**, avec leurs étiquettes, placées pour ne pas se recouvrir, et les points d'un même endroit posés côte à côte.
 
 ![La même carte, avec en plus le contour rouge de la commune et les points d'apport volontaire, chacun avec son étiquette](images/comment-calques-3-contour-donnees.png "3. Le contour de la commune et les points d'apport volontaire.")
 

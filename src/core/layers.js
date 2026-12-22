@@ -444,13 +444,139 @@ function dominantShape(features) {
 
 /**
  * Shapes of several layers, with the labels of all of them placed in a single pass: two files drawn on the
- * same map must not write over each other. The order of the layers gives the priority. No label is written
- * over the boxes of `avoid`, such as the legend.
+ * same map must not write over each other. The order of the layers gives the priority. The points of a same
+ * place, from one file or several, are first set side by side. No label is written over the boxes of `avoid`,
+ * such as the legend.
  */
 export function layersShapes(layers, extent, { avoid = [] } = {}) {
   const shapes = layers.map((layer) => layerShapes(layer, extent));
-  placeLabels(shapes.flatMap(({ points }) => points), extent, avoid);
+  const points = shapes.flatMap(({ points }) => points);
+  for (const group of pointGroups(points)) {
+    spread(group);
+    shareLabels(group);
+  }
+  placeLabels(points, extent, avoid);
   return shapes;
+}
+
+/**
+ * Groups of the points drawn so close that one would hide the other: the containers of a same collection
+ * point, two rows geocoded at the same address. Two points are of a same place when the distance between
+ * them is less than the mean of their radii, the one on top then covering the centre of the other: the
+ * distance in metres follows the size of the points, as the hiding does. Each group grows around its first
+ * point, in the order of the files, so that a row of points close to one another does not become one group.
+ */
+function pointGroups(points) {
+  const cell = points.reduce((largest, { radius }) => Math.max(largest, radius), 0);
+  if (cell === 0) return [];
+  const seeds = new Map();
+  const groups = [];
+  const key = (column, row) => `${column},${row}`;
+  for (const point of points) {
+    const column = Math.floor(point.x / cell);
+    const row = Math.floor(point.y / cell);
+    let found;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (const group of seeds.get(key(column + dx, row + dy)) ?? []) {
+          const [seed] = group;
+          const near = Math.hypot(point.x - seed.x, point.y - seed.y) < (point.radius + seed.radius) / 2;
+          if (near && (!found || group.index < found.index)) found = group;
+        }
+      }
+    }
+    if (found) {
+      found.push(point);
+      continue;
+    }
+    const group = Object.assign([point], { index: groups.length });
+    groups.push(group);
+    seeds.set(key(column, row), [...(seeds.get(key(column, row)) ?? []), group]);
+  }
+  return groups.filter((group) => group.length > 1);
+}
+
+/** Largest group set on a single circle; beyond, the points fill rings around a central one. */
+const SINGLE_RING = 8;
+
+/**
+ * Sets the points of a group side by side around their mean position, touching: in a row up to three, along
+ * the direction they already spread in, then around a circle. Their order follows where they are, so that the
+ * western one stays on the left.
+ */
+function spread(group) {
+  const centreX = group.reduce((sum, { x }) => sum + x, 0) / group.length;
+  const centreY = group.reduce((sum, { y }) => sum + y, 0) / group.length;
+  const offsets = group.length <= 3 ? rowOffsets(group, centreX, centreY) : ringOffsets(group, centreX, centreY);
+  for (const [point, [dx, dy]] of offsets) {
+    point.x = centreX + dx;
+    point.y = centreY + dy;
+    point.box = box(point.x - point.radius, point.y - point.radius, 2 * point.radius, 2 * point.radius);
+  }
+  const around = group.map(({ box }) => box).reduce(mergeBoxes);
+  for (const point of group) point.around = around;
+}
+
+function rowOffsets(group, centreX, centreY) {
+  const spanX = Math.max(...group.map(({ x }) => x)) - Math.min(...group.map(({ x }) => x));
+  const spanY = Math.max(...group.map(({ y }) => y)) - Math.min(...group.map(({ y }) => y));
+  const vertical = spanY > spanX;
+  const along = vertical ? ({ y }) => y - centreY : ({ x }) => x - centreX;
+  const ordered = [...group].sort((one, other) => along(one) - along(other));
+  const length = ordered.reduce((sum, { radius }) => sum + 2 * radius, 0);
+  let position = -length / 2;
+  return ordered.map((point) => {
+    const offset = position + point.radius;
+    position += 2 * point.radius;
+    return [point, vertical ? [0, offset] : [offset, 0]];
+  });
+}
+
+function ringOffsets(group, centreX, centreY) {
+  const spacing = 2 * group.reduce((largest, { radius }) => Math.max(largest, radius), 0);
+  const angle = ({ x, y }) => Math.atan2(y - centreY, x - centreX);
+  if (group.length <= SINGLE_RING) {
+    // The chord between two neighbours is the spacing, and the top side is flat. The points and the places
+    // are both taken clockwise from the west, so that each point keeps its side of the group.
+    const count = group.length;
+    const radius = spacing / (2 * Math.sin(Math.PI / count));
+    const places = Array.from({ length: count }, (_, index) => {
+      const theta = -Math.PI / 2 + Math.PI / count + (2 * Math.PI * index) / count;
+      return Math.atan2(Math.sin(theta), Math.cos(theta));
+    }).sort((one, other) => one - other);
+    const ordered = [...group].sort((one, other) => angle(one) - angle(other));
+    return ordered.map((point, index) => [point, [radius * Math.cos(places[index]), radius * Math.sin(places[index])]]);
+  }
+  // A point in the middle, then rings one spacing apart, each holding as many points as its circumference allows.
+  const offsets = [[group[0], [0, 0]]];
+  let rest = group.slice(1);
+  for (let ring = 1; rest.length > 0; ring++) {
+    // Six on the first ring, where the division gives 5.999…, twelve on the second, eighteen on the third.
+    const capacity = Math.floor(Math.PI / Math.asin(1 / (2 * ring)) + 1e-9);
+    const placed = rest.slice(0, capacity);
+    rest = rest.slice(capacity);
+    placed.forEach((point, index) => {
+      const theta = -Math.PI / 2 + (2 * Math.PI * index) / placed.length;
+      offsets.push([point, [ring * spacing * Math.cos(theta), ring * spacing * Math.sin(theta)]]);
+    });
+  }
+  return offsets;
+}
+
+/**
+ * Writes each name of a group once: on the first point that carries it. When the group has a single name, as
+ * the containers of a same collection point do, it is written beside the whole group rather than one of them.
+ */
+function shareLabels(group) {
+  const seen = new Set();
+  for (const point of group) {
+    if (!point.label) continue;
+    if (seen.has(point.label)) point.label = undefined;
+    else seen.add(point.label);
+  }
+  if (seen.size !== 1) {
+    for (const point of group) point.around = undefined;
+  }
 }
 
 /**
@@ -551,17 +677,24 @@ function placeLabels(points, extent, avoid = []) {
   }
 }
 
-/** Positions tried for a label, from the most readable to the least: beside the point, then above or below. */
-function placements({ x, y, radius }, width, fontSize, gap) {
-  const beside = radius * 1.5;
+/**
+ * Positions tried for a label, from the most readable to the least: beside the point, then above or below. The
+ * name of a group of points goes around the whole group, `around` being the box of its symbols.
+ */
+function placements({ x: pointX, y: pointY, radius, around }, width, fontSize, gap) {
+  const x = around ? around.x + around.width / 2 : pointX;
+  const y = around ? around.y + around.height / 2 : pointY;
+  const halfWidth = around ? around.width / 2 : radius;
+  const halfHeight = around ? around.height / 2 : radius;
+  const beside = halfWidth + radius * 0.5;
   const baseline = fontSize / 3;
   return [
     { x: x + beside, y: y + baseline, align: 'start' },
     { x: x - beside, y: y + baseline, align: 'end' },
-    { x, y: y - radius - gap, align: 'middle' },
-    { x, y: y + radius + gap + fontSize * 0.8, align: 'middle' },
-    { x: x + beside, y: y - radius - gap, align: 'start' },
-    { x: x - beside, y: y + radius + gap + fontSize * 0.8, align: 'end' },
+    { x, y: y - halfHeight - gap, align: 'middle' },
+    { x, y: y + halfHeight + gap + fontSize * 0.8, align: 'middle' },
+    { x: x + beside, y: y - halfHeight - gap, align: 'start' },
+    { x: x - beside, y: y + halfHeight + gap + fontSize * 0.8, align: 'end' },
   ].map((placement) => ({ ...placement, box: labelBox(placement, width, fontSize, gap) }));
 }
 

@@ -4,18 +4,18 @@
     {
       "type": "Feature",
       "properties": {
+        "nom": "Cimetière",
         "adresse": "6, Route du Vivier. 86490 Colombiers",
         "categorie": "Verre",
         "dechets": "verre",
         "source": "Grand Châtellerault",
         "couleur": "#2e9e44",
-        "marker-size": "large",
-        "emplacement": "Cimetière"
+        "marker-size": "large"
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.425184,
+          0.425784,
           46.774204
         ]
       }
@@ -34,7 +34,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.426384,
+          0.425784,
           46.774204
         ]
       }
@@ -42,18 +42,18 @@
     {
       "type": "Feature",
       "properties": {
+        "nom": "L'Ane Vert",
         "adresse": "Route de Marigny. 86490 Colombiers",
         "categorie": "Verre",
         "dechets": "verre",
         "source": "Grand Châtellerault",
         "couleur": "#2e9e44",
-        "marker-size": "large",
-        "emplacement": "L'Ane Vert"
+        "marker-size": "large"
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.396517,
+          0.397117,
           46.757695
         ]
       }
@@ -72,7 +72,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.397717,
+          0.397117,
           46.757695
         ]
       }
@@ -80,18 +80,18 @@
     {
       "type": "Feature",
       "properties": {
+        "nom": "La Bougrière",
         "adresse": "8, Route de la Bougrière. 86490 Colombiers",
         "categorie": "Verre",
         "dechets": "verre",
         "source": "Grand Châtellerault",
         "couleur": "#2e9e44",
-        "marker-size": "large",
-        "emplacement": "La Bougrière"
+        "marker-size": "large"
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.448862,
+          0.449463,
           46.794811
         ]
       }
@@ -110,7 +110,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.450064,
+          0.449463,
           46.794811
         ]
       }
@@ -118,18 +118,18 @@
     {
       "type": "Feature",
       "properties": {
+        "nom": "Les Vigneaux",
         "adresse": "45, Lieu-dit la Davaillerie. 86490 Colombiers",
         "categorie": "Verre",
         "dechets": "verre",
         "source": "Grand Châtellerault",
         "couleur": "#2e9e44",
-        "marker-size": "large",
-        "emplacement": "Les Vigneaux"
+        "marker-size": "large"
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.449523,
+          0.450123,
           46.769777
         ]
       }
@@ -148,7 +148,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          0.450723,
+          0.450123,
           46.769777
         ]
       }
