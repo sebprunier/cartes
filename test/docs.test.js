@@ -11,9 +11,13 @@ import {
   REDIRECTIONS,
   buildDocs,
   imagesOf,
+  SITE_URL,
+  markSnapshot,
   pendingCaptures,
   render,
+  snapshotGenerator,
 } from '../scripts/build-docs.js';
+import { latestRelease } from '../scripts/build-site.js';
 import { FRENCH_COMMANDS } from '../src/node/command-line.js';
 
 const SOURCE = 'docs';
@@ -155,5 +159,72 @@ describe('documentation site', () => {
     assert.match(double, new RegExp(`width="${png.readUInt32BE(16) / 2}" height="${png.readUInt32BE(20) / 2}"`));
     const windows = render('![SmartScreen](images/captures/windows-smartscreen-1.png)\n', { title: 'Essai' }).html;
     assert.match(windows, /width="536" height="508"/);
+  });
+
+  // The site of the published version is the one search engines show: only its missing page stays out of them.
+  it('publishes its pages without the banner of the snapshot, open to search engines', async () => {
+    for (const { page } of DOCUMENTATION_PAGES) {
+      const html = await readFile(path.join(output, page), 'utf8');
+      assert.doesNotMatch(html, /snapshot-banner|name="robots"/, page);
+    }
+  });
+});
+
+// Main, published under snapshot/ next to the published version (#64).
+describe('snapshot of the site', () => {
+  const snapshot = { sha: 'abc1234def5678abc1234def5678abc1234def56', commit: 'abc1234' };
+  let output;
+
+  before(async () => {
+    output = await mkdtemp(path.join(tmpdir(), 'cartes-snapshot-'));
+    await buildDocs(output, { version: '9.9.9', date: new Date('2026-12-22'), snapshot });
+  });
+
+  after(() => rm(output, { recursive: true, force: true }));
+
+  it('says on each page, first thing after the link to the content, which commit it shows', async () => {
+    for (const { page, home } of DOCUMENTATION_PAGES) {
+      const html = await readFile(path.join(output, page), 'utf8');
+      const banner = html.match(/<a class="skip" href="#contenu">Aller au contenu<\/a>\s*<div class="snapshot-banner">([\s\S]*?)<\/div>/);
+      assert.ok(banner, page);
+      assert.match(banner[1], /href="https:\/\/github\.com\/sebprunier\/cartes\/commit\/abc1234def5678abc1234def5678abc1234def56">abc1234<\/a>/);
+      // Its link leads to the same page of the published version, the reference of the page for search engines.
+      const published = `${SITE_URL}${home ? '' : page}`;
+      assert.ok(banner[1].includes(`<a href="${published}">Aller à la version publiée</a>`), page);
+      assert.ok(html.includes(`<link rel="canonical" href="${published}" />`), page);
+      assert.equal(html.match(/<meta name="robots" content="noindex" \/>/g)?.length, 1, page);
+    }
+  });
+
+  it('names the commit in its version, on top of the version it builds on', async () => {
+    const html = await readFile(path.join(output, 'donnees.html'), 'utf8');
+    assert.match(html, />v9\.9\.9\+abc1234<\/a>/);
+    assert.match(html, /Version 9\.9\.9\+abc1234, documentation/);
+  });
+
+  it('keeps one robots tag on its missing page, already out of search engines', async () => {
+    const html = await readFile(path.join(output, '404.html'), 'utf8');
+    assert.equal(html.match(/name="robots"/g).length, 1);
+    assert.match(html, /snapshot-banner/);
+  });
+
+  // The page that generates the maps writes its links in full, for the desktop application that shares it.
+  it('keeps the links of its page that generates the maps inside the snapshot', async () => {
+    const html = snapshotGenerator(await readFile('web/index.html', 'utf8'), snapshot);
+    assert.doesNotMatch(html, new RegExp(`href="${SITE_URL}(?!${GENERATOR_PATH}")`));
+    assert.match(html, /<a href="\.\.\/prise-en-main\.html"/);
+    assert.ok(html.includes(`<a href="${SITE_URL}${GENERATOR_PATH}">Aller à la version publiée</a>`));
+    assert.match(html, /<meta name="robots" content="noindex" \/>\s*<\/head>/);
+  });
+
+  it('refuses a page without a link to its content, where its banner would have no place', () => {
+    assert.throws(() => markSnapshot('<html><head></head><body></body></html>', { ...snapshot, published: SITE_URL }), /Aller au contenu/);
+  });
+
+  it('publishes at the root the highest version, a release candidate left aside', () => {
+    const tags = ['v0.9.0', 'v1.0.0-rc.1', 'v1.0.0', 'v0.10.0', 'v1.1.0', 'v1.1.0-rc.1', 'v1.2.0-rc.1', 'essai'];
+    assert.equal(latestRelease(tags), 'v1.1.0');
+    assert.equal(latestRelease(['v1.9.0', 'v1.10.0']), 'v1.10.0');
+    assert.equal(latestRelease(['v2.0.0-rc.1']), undefined);
   });
 });

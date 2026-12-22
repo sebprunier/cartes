@@ -71,6 +71,26 @@ img {
   color: #fff;
 }
 
+/* The snapshot of main (#64), published under snapshot/: says at the top of each page that it is not the
+   published version. */
+.snapshot-banner {
+  border-bottom: 1px solid #ecd3ad;
+  background: #fdf4e7;
+  color: #8a4b00;
+  font-size: 0.9rem;
+}
+
+.snapshot-banner p {
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 0.5rem 1.5rem;
+}
+
+.snapshot-banner a {
+  color: inherit;
+  font-weight: 600;
+}
+
 /* Boutons */
 
 .button {

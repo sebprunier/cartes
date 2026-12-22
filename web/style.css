@@ -84,6 +84,26 @@ code {
   color: #fff;
 }
 
+/* The snapshot of main (#64), published under snapshot/: says at the top of each page that it is not the
+   published version. */
+.snapshot-banner {
+  border-bottom: 1px solid #ecd3ad;
+  background: #fdf4e7;
+  color: #8a4b00;
+  font-size: 0.9rem;
+}
+
+.snapshot-banner p {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 0.5rem 1.5rem;
+}
+
+.snapshot-banner a {
+  color: inherit;
+  font-weight: 600;
+}
+
 /* A link that opens elsewhere says so: an arrow to the eye, words to a screen reader — the text after the slash
    replaces the arrow. In the application, such a link opens in the browser, which is said instead. */
 a[target='_blank']:not(.brand)::after {

@@ -96,8 +96,13 @@ export async function pendingCaptures() {
   return [...pending.values()];
 }
 
-/** Writes the documentation site into `output`, and returns how many pages were written. */
-export async function buildDocs(output, { version, date = new Date() }) {
+/**
+ * Writes the documentation site into `output`, and returns how many pages were written. `snapshot`, the commit of
+ * main it is built from, makes it the snapshot of the site (#64): each page says so, and its version names the commit.
+ */
+export async function buildDocs(output, { version: released, date = new Date(), snapshot }) {
+  const version = snapshot ? `${released}+${snapshot.commit}` : released;
+  const marked = (html, page) => (snapshot ? markSnapshot(html, { ...snapshot, published: `${SITE_URL}${page}` }) : html);
   await mkdir(output, { recursive: true });
   await cp(path.join(SOURCE, 'documentation.css'), path.join(output, 'documentation.css'));
   await cp(path.join(SOURCE, 'images', 'logo.png'), path.join(output, 'logo.png'));
@@ -115,7 +120,7 @@ export async function buildDocs(output, { version, date = new Date() }) {
     const html = page.home
       ? homeTemplate({ page, rendered, version, date })
       : pageTemplate({ page, rendered, version, date, ...neighbours });
-    await writeFile(path.join(output, page.page), html);
+    await writeFile(path.join(output, page.page), marked(html, page.home ? '' : page.page));
     for (const image of imagesOf(markdown).filter((image) => existsSync(path.join(SOURCE, image)))) {
       await mkdir(path.dirname(path.join(output, image)), { recursive: true });
       await cp(path.join(SOURCE, image), path.join(output, image));
@@ -126,8 +131,38 @@ export async function buildDocs(output, { version, date = new Date() }) {
     await mkdir(path.dirname(path.join(output, from)), { recursive: true });
     await writeFile(path.join(output, from), redirection(from, to));
   }
-  await writeFile(path.join(output, '404.html'), notFoundTemplate({ version, date }));
+  await writeFile(path.join(output, '404.html'), marked(notFoundTemplate({ version, date }), ''));
   return pages.length;
+}
+
+const SKIP_LINK = '<a class="skip" href="#contenu">Aller au contenu</a>';
+
+/**
+ * A page of the snapshot (#64), built from main and served under snapshot/: kept out of search engines — its
+ * canonical address stays that of the published page —, and saying at its top, right after the link that skips
+ * to the content, which commit it shows, with a link to `published`, the same page in the published version.
+ */
+export function markSnapshot(html, { commit, sha, published }) {
+  if (!html.includes(SKIP_LINK)) throw new Error('Page sans lien « Aller au contenu », où placer le bandeau du snapshot');
+  const banner = `<div class="snapshot-banner">
+      <p>
+        Version en cours de développement, d'après le commit <a href="${REPOSITORY}/commit/${sha}">${commit}</a> :
+        ce qu'elle montre n'est pas encore publié. <a href="${published}">Aller à la version publiée</a>
+      </p>
+    </div>`;
+  const hidden = html.includes('name="robots"')
+    ? html
+    : html.replace('</head>', '  <meta name="robots" content="noindex" />\n  </head>');
+  return hidden.replace(SKIP_LINK, `${SKIP_LINK}\n    ${banner}`);
+}
+
+/**
+ * The page that generates the maps, in the snapshot: its links to the documentation, written in full because the
+ * desktop application shares it, lead to the documentation of the snapshot, next to it.
+ */
+export function snapshotGenerator(html, snapshot) {
+  const within = html.replaceAll(`href="${SITE_URL}`, 'href="../');
+  return markSnapshot(within, { ...snapshot, published: `${SITE_URL}${GENERATOR_PATH}` });
 }
 
 /**

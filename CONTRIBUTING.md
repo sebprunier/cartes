@@ -62,7 +62,8 @@ node src/node/cli.js --aide
 | `web/keyboard.js` | ce que font les touches dans la recherche de commune et sur la miniature de l'aperçu, sans rien importer : les tests le chargent |
 | `web/preview.js` | aperçu avant génération : miniature de la commune et extrait à l'échelle réelle |
 | `electron/` | application de bureau : processus principal, pont vers l'interface et moteur de rendu |
-| `scripts/build-web.js` | construit le site dans `dist/` : la documentation à la racine, la page de génération dans `dist/generer/` (avec `--serve`, sert le tout en local) |
+| `scripts/build-web.js` | construit le site dans `dist/` : la documentation à la racine, la page de génération dans `dist/generer/` (avec `--serve`, sert le tout en local ; avec `--snapshot`, en fait le snapshot de `main`, qui le dit sur chaque page) |
+| `scripts/build-site.js` | construit le site publié sur GitHub Pages dans `site/` : la dernière version publiée à la racine, depuis son tag, et `main` sous `site/snapshot/` (`npm run build:site`) |
 | `scripts/build-docs.js` | construit le site de la documentation à la racine de `dist/`, à partir de `docs/` ; lancé seul, liste les captures d'écran à venir |
 | `scripts/build-electron.js` | construit l'interface de l'application dans `dist-electron/` |
 | `scripts/mesure-navigateurs.js` | sert une page qui mesure le canevas d'un navigateur — taille maximale, échec au-delà, poids de ses encodeurs — à partir des tuiles de Colombiers en cache (`npm run mesure:navigateurs`) |
@@ -96,7 +97,7 @@ Pour les essais manuels, ménagez les services publics utilisés : commencez par
 4. Pour une évolution notable pour les utilisateurs, ajoutez une ligne dans la section « Non publié » du [journal des modifications](CHANGELOG.md).
 5. Ouvrez une pull request qui décrit le changement et sa motivation.
 
-L'intégration continue (GitHub Actions) lance les tests sur Node.js 22, 24 et 26, et déploie la page web sur GitHub Pages à chaque push sur `main`.
+L'intégration continue (GitHub Actions) lance les tests sur Node.js 22, 24 et 26, et déploie le site sur GitHub Pages à chaque push sur `main`. Le site sert la dernière version publiée à sa racine, <https://sebprunier.github.io/cartes/> : sa documentation et sa page de génération décrivent ce que l'on peut installer, et ce que fait l'API déployée. `main` est publié à côté, sous <https://sebprunier.github.io/cartes/snapshot/>, pour essayer ce qui n'est pas encore publié : un bandeau le dit sur chaque page, avec le commit, et les moteurs de recherche l'ignorent. Une correction de la documentation seule n'atteint donc la racine qu'à la version suivante.
 
 Pour travailler sur la page web : `npm run web`, puis <http://localhost:8000>. Le script recopie `src/core/` à côté des fichiers de `web/`, donc relancez-le après chaque modification.
 
@@ -108,7 +109,7 @@ Le projet suit le [versionnage sémantique](https://semver.org/lang/fr/). Pour p
 
 1. Dans le [journal des modifications](CHANGELOG.md), renommez la section « Non publié » en « [x.y.z] – date », ajoutez une nouvelle section « Non publié » vide au-dessus, et mettez à jour les liens en bas du fichier.
 2. Commitez ce changement, puis lancez `npm version x.y.z -m "Publie la version %s"` : la commande met à jour `package.json` et `package-lock.json`, crée le commit et le tag `vx.y.z`.
-3. Poussez le commit et le tag : `git push --follow-tags`. Le workflow « Installeurs » construit alors les applications de bureau pour macOS, Windows et Linux, et les joint à la release.
+3. Poussez le commit et le tag : `git push --follow-tags`. Le workflow « Installeurs » construit alors les applications de bureau pour macOS, Windows et Linux, et les joint à la release. Le workflow « Pages » publie la nouvelle version à la racine du site ; une version candidate, elle, n'y va pas.
 4. Créez la release GitHub à partir du tag, avec la section du journal comme notes de version : `gh release create vx.y.z --title "x.y.z" --notes-file <notes>`. Si le workflow arrive avant, il crée une release provisoire : modifiez alors ses notes au lieu d'en créer une.
 
 Pour éprouver une version avant de la publier — les installeurs, la mise à jour par-dessus la précédente —, publiez d'abord une version candidate, `x.y.z-rc.1` : `npm version x.y.z-rc.1 -m "Publie la version %s"`, puis `git push --follow-tags`. Le journal garde sa section « Non publié », et le workflow crée la release en pré-version : la page de téléchargement, qui mène à la dernière version publiée, et le bandeau de l'application l'ignorent. Ses notes ne disent que « Notes de version à compléter » : remplacez-les par quelques lignes — ce que la version candidate doit éprouver, un renvoi à la section « Non publié » du journal et, pour une `rc.2`, ce qui a changé depuis la précédente —, avec `gh release edit vx.y.z-rc.1 --notes-file <notes>`. Si les essais passent, publiez `x.y.z` comme ci-dessus ; sinon, corrigez et publiez `x.y.z-rc.2`.

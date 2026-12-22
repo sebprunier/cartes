@@ -3,6 +3,7 @@ node_modules/
 sorties/
 .DS_Store
 dist/
+site/
 dist-electron/
 dist-installers/
 dist-mesure/

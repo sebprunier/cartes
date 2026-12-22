@@ -6,6 +6,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ## [Non publié]
 
+### Modifié
+
+- Le site, <https://sebprunier.github.io/cartes/>, sert la dernière version publiée : sa documentation et sa page de génération décrivent ce que l'on peut installer et ce que fait l'API déployée, et non plus ce qui est en cours (#64). Ce qui est en cours se trouve sous <https://sebprunier.github.io/cartes/snapshot/>, qu'un bandeau signale sur chaque page, avec le commit qu'elle montre.
+
 ## [1.1.0] – 2026-12-22
 
 Des cartes plus faciles à lire et à régler : ce qui est hors de la commune peut être estompé ou effacé, les points de vos données grossis, et posés côte à côte quand ils se cachaient ; la légende ne les cache plus. Une couche des obligations légales de débroussaillement rejoint le catalogue, et la page de génération comme l'application se parcourent au clavier et au lecteur d'écran. Pour l'API, mettez à jour toute instance de `cartes serveur` en réinstallant ses dépendances (`npm ci`) : rien ne change dans ses variables.

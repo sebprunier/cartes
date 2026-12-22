@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Builds the site into dist/: the documentation at its root, and the page that generates the maps in
 // dist/generer/, with the shared core next to it. With --serve, also serves dist/ locally, for development.
+// With --snapshot, builds it as the snapshot of main (#64), published under snapshot/ by build-site.js: each page
+// says so, with the commit it shows.
 
+import { execFileSync } from 'node:child_process';
 import { createReadStream } from 'node:fs';
-import { cp, mkdir, readFile, rm, stat } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 
-import { GENERATOR_PATH, buildDocs, pendingCaptures } from './build-docs.js';
+import { GENERATOR_PATH, buildDocs, pendingCaptures, snapshotGenerator } from './build-docs.js';
 
 const OUTPUT = 'dist';
 const GENERATOR = path.join(OUTPUT, GENERATOR_PATH);
@@ -23,7 +26,8 @@ const CONTENT_TYPES = {
 await rm(OUTPUT, { recursive: true, force: true });
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
-const pages = await buildDocs(OUTPUT, { version });
+const snapshot = process.argv.includes('--snapshot') ? currentCommit() : undefined;
+const pages = await buildDocs(OUTPUT, { version, snapshot });
 const pending = await pendingCaptures();
 console.log(
   `Documentation construite dans ${OUTPUT}/ (${pages} pages` +
@@ -34,7 +38,17 @@ await mkdir(GENERATOR, { recursive: true });
 await cp('web', GENERATOR, { recursive: true });
 await cp('src/core', path.join(GENERATOR, 'core'), { recursive: true });
 await cp('docs/images/logo.png', path.join(GENERATOR, 'logo.png'));
-console.log(`Page de génération construite dans ${GENERATOR}`);
+if (snapshot) {
+  const page = path.join(GENERATOR, 'index.html');
+  await writeFile(page, snapshotGenerator(await readFile(page, 'utf8'), snapshot));
+}
+console.log(`Page de génération construite dans ${GENERATOR}${snapshot ? ` (snapshot du commit ${snapshot.commit})` : ''}`);
+
+/** The commit the files are built from, in full for its link and short for the eye. */
+function currentCommit() {
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  return { sha, commit: sha.slice(0, 7) };
+}
 
 if (process.argv.includes('--serve')) {
   const port = Number(process.argv[process.argv.indexOf('--serve') + 1]) || 8000;

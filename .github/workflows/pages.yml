@@ -1,8 +1,12 @@
 name: Pages
 
+# Le site sert la dernière version publiée à sa racine, et main sous snapshot/ (#64) : chaque déploiement
+# construit les deux, Pages remplaçant tout le site à chaque fois.
 on:
   push:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -10,27 +14,47 @@ permissions:
   pages: write
   id-token: write
 
-# Un seul déploiement à la fois, sans interrompre celui qui est en cours.
+# Un seul déploiement à la fois, sans interrompre celui qui est en cours : GitHub garde un seul run en attente.
+# Une release relance le workflow sur main, et reste hors de cette file : sinon elle annulerait le run du push
+# qui la précède, et serait annulée par celui qu'elle lance.
 concurrency:
-  group: pages
+  group: ${{ github.event_name == 'release' && 'pages-release' || 'pages' }}
   cancel-in-progress: false
 
 jobs:
+  # L'environnement github-pages ne déploie que depuis main, et une release tourne sur son tag : elle relance
+  # donc ce workflow sur main, qui la construit. Une version poussée avec son tag (git push --follow-tags) est
+  # déjà construite par le run du push ; celui-ci couvre un tag poussé seul.
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --ref main --repo ${{ github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   deploy:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Tous les tags, pour construire la dernière version publiée.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm ci
-      - run: npm run build:web
+      # La construction n'a besoin d'aucun script d'installation, dont le téléchargement d'Electron.
+      - run: npm ci --ignore-scripts
+      - run: npm run build:site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v5
