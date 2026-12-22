@@ -6,6 +6,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 
 ## [Non publié]
 
+## [1.1.0] – 2026-12-22
+
+Des cartes plus faciles à lire et à régler : ce qui est hors de la commune peut être estompé ou effacé, les points de vos données grossis, et posés côte à côte quand ils se cachaient ; la légende ne les cache plus. Une couche des obligations légales de débroussaillement rejoint le catalogue, et la page de génération comme l'application se parcourent au clavier et au lecteur d'écran. Pour l'API, mettez à jour toute instance de `cartes serveur` en réinstallant ses dépendances (`npm ci`) : rien ne change dans ses variables.
+
 ### Ajouté
 
 - Les points d'un même endroit sont posés côte à côte (#55) : les conteneurs d'un même point de collecte, ou deux lignes géocodées à la même adresse, ne se cachent plus l'un l'autre. Ils se touchent autour de leur position, en ligne jusqu'à trois, en cercle au-delà, à l'écart que demande leur taille, et un nom qu'ils partagent n'est écrit qu'une fois, à côté du groupe. Dans l'exemple d'adresses de Colombiers, le cimetière et le centre technique, géocodés au même point, n'en faisaient qu'un, avec deux noms. Sur les 81 points de collecte de Châtellerault d'OpenStreetMap, où chaque conteneur est souvent un point à part, 47 paires de points se cachaient au zoom 15 ; il en reste 2. Le fichier d'exemple du verre, du papier et du textile retrouve les vraies positions de ses points, qu'il décalait à la main.
@@ -217,7 +221,8 @@ Première version : un outil en ligne de commande qui génère la carte détaill
 - Option `--version`.
 - Documentation des données utilisées et de leurs licences.
 
-[Non publié]: https://github.com/sebprunier/cartes/compare/v1.0.2...HEAD
+[Non publié]: https://github.com/sebprunier/cartes/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/sebprunier/cartes/releases/tag/v1.1.0
 [1.0.2]: https://github.com/sebprunier/cartes/releases/tag/v1.0.2
 [1.0.1]: https://github.com/sebprunier/cartes/releases/tag/v1.0.1
 [1.0.0]: https://github.com/sebprunier/cartes/releases/tag/v1.0.0
