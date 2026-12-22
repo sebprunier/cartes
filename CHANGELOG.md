@@ -17,6 +17,10 @@ Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 - La vidéo de présentation a sa transcription, scène par scène, sous la vidéo de l'accueil de la documentation (#47). Le lien « Aller au contenu » y mène à l'ouverture de la page, qu'il sautait, et il existe aussi sur la page introuvable. Les tableaux de l'état des services sont sous le titre de la page, sans niveau sauté. Un bloc de code ou un tableau plus large que l'écran, qui défile, s'atteint au clavier.
 - Une couche « Obligations légales de débroussaillement » (OLD), de l'IGN : les massifs exposés au feu et la bande de 200 m qui les entoure, où chaque propriétaire doit débroussailler autour de ses constructions, dans les 52 départements concernés. Le zonage est informatif, et la légende de la carte le rappelle : les règles viennent de l'arrêté de la préfecture. En ligne de commande : `--couches debroussaillement` (#41).
 
+### Modifié
+
+- L'application de bureau passe d'Electron 44.13.2 à 45.8.2, avec le Chromium 156 et le Node.js 24 qu'il embarque, et les correctifs publiés depuis.
+
 ### Corrigé
 
 - La légende ne cache plus les données ajoutées (#42). Elle se place dans le coin où elle n'en cache aucune : en bas à gauche, comme jusqu'ici, sinon en haut à gauche ou en haut à droite ; à égalité, dans celui où elle recouvre nettement moins la commune. Les étiquettes qu'elle couvrirait se déplacent autour de leur point. Quand elle cache des données dans chacun de ces coins, la carte le dit dans ses avertissements. L'aperçu montre la légende dans le coin de la carte finale. Sur Colombiers au zoom 14, avec ses 13 points d'apport volontaire, elle cachait celui de l'Âne Vert : elle monte en haut à gauche, hors de la commune.
